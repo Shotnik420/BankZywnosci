@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <title>Bank Żywności – System Zapotrzebowań</title>
+  <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 960px; margin: 30px auto; padding: 0 20px; background: #f8fafc; color: #0f172a; }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 20px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+    .topbar { display: flex; justify-content: space-between; align-items: center; }
+    input, select, button { padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.95rem; }
+    .form-grid { display: grid; gap: 12px; max-width: 420px; }
+    button { background: #16a34a; color: white; border: none; cursor: pointer; font-weight: 600; }
+    button:hover { background: #15803d; }
+    button.secondary { background: #475569; }
+    button.btn-sm { padding: 5px 10px; font-size: 0.8rem; margin-right: 4px; }
+    button.btn-warn { background: #d97706; }
+    button.btn-danger { background: #dc2626; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { border-bottom: 1px solid #e2e8f0; padding: 10px; text-align: left; }
+    .mono { font-family: monospace; font-size: 0.85rem; }
+    .badge { padding: 4px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; }
+    .status-0 { background: #e0f2fe; color: #0369a1; }
+    .status-1 { background: #fef3c7; color: #b45309; }
+    .status-2 { background: #dcfce7; color: #15803d; }
+    .status-3 { background: #fee2e2; color: #b91c1c; }
+    .error { color: #dc2626; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- EKRAN LOGOWANIA -->
+    <div v-if="!user" class="card" style="max-width: 400px; margin: 80px auto;">
+      <h2>Logowanie do Banku Żywności</h2>
+      <form @submit.prevent="zaloguj" class="form-grid">
+        <input v-model="loginForm.login" placeholder="Login (admin lub caritas)" required>
+        <input v-model="loginForm.haslo" type="password" placeholder="Hasło (admin123 lub caritas123)" required>
+        <button type="submit">Zaloguj się</button>
+        <p v-if="bladLogowania" class="error">{{ bladLogowania }}</p>
+      </form>
+    </div>
+
+    <!-- PANEL PO ZALOGOWANIU -->
+    <div v-else>
+      <div class="card topbar">
+        <div>
+          <strong>{{ user.nazwaOrganizacji }}</strong>
+          <span class="badge status-0" style="margin-left: 8px;">Rola: {{ user.rola }}</span>
+        </div>
+        <button @click="wyloguj" class="secondary">Wyloguj</button>
+      </div>
+
+      <!-- FORMULARZ TYLKO DLA ORGANIZACJI -->
+      <div v-if="user.rola === 'Organizacja'" class="card">
+        <h2>Złóż nowe zapotrzebowanie</h2>
+        <form @submit.prevent="zlozZapotrzebowanie" class="form-grid">
+          <select v-model="noweForm.nazwaProduktu" required>
+            <option v-for="p in produkty" :key="p.nazw" :value="p.nazwa">
+              {{ p.nazwa }} (dostępne: {{ p.iloscNaStanie }})
+            </option>
+          </select>
+          <input v-model.number="noweForm.ilosc" type="number" min="1" required>
+          <button type="submit">Wyślij zapotrzebowanie</button>
+        </form>
+      </div>
+
+      <!-- LISTA ZAPOTRZEBOWAŃ (DLA OBU RÓL) -->
+      <div class="card">
+        <h2>{{ user.rola === 'Admin' ? 'Wszystkie zapotrzebowania (Panel Admina)' : 'Twoje zapotrzebowania' }}</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Numer</th>
+              <th v-if="user.rola === 'Admin'">Organizacja</th>
+              <th>Produkt</th>
+              <th>Ilość</th>
+              <th>Stan realizacji</th>
+              <th v-if="user.rola === 'Admin'">Akcje</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="z in zapotrzebowania" :key="z.id">
+              <td class="mono">{{ z.id }}</td>
+              <td v-if="user.rola === 'Admin'">{{ z.odbiorca }}</td>
+              <td>{{ z.nazwaProduktu }}</td>
+              <td>{{ z.ilosc }}</td>
+              <td>
+                <span :class="['badge', 'status-' + z.stanRealizacji]">
+                  {{ stanyTekst[z.stanRealizacji] }}
+                </span>
+              </td>
+              <td v-if="user.rola === 'Admin'">
+                <button @click="zmienStan(z.id, 1)" class="btn-sm btn-warn">Realizuj</button>
+                <button @click="zmienStan(z.id, 2)" class="btn-sm">Do odbioru</button>
+                <button @click="zmienStan(z.id, 3)" class="btn-sm btn-danger">Odrzuć</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const { createApp, ref, onMounted } = Vue;
+
+    createApp({
+      setup() {
+        const user = ref(null);
+        const bladLogowania = ref('');
+        const loginForm = ref({ login: '', haslo: '' });
+        const produkty = ref([]);
+        const zapotrzebowania = ref([]);
+        const noweForm = ref({ nazwaProduktu: '', ilosc: 1 });
+
+        const stanyTekst = {
+          0: 'Złożone',
+          1: 'W trakcie realizacji',
+          2: 'Do odbioru',
+          3: 'Odrzucone'
+        };
+
+        async function zaladujDane() {
+          const [resProd, resZap] = await Promise.all([
+            fetch('/api/produkty'),
+            fetch('/api/zapotrzebowania')
+          ]);
+          if (resProd.ok) {
+            produkty.value = await resProd.json();
+            if (produkty.value.length) noweForm.value.nazwaProduktu = produkty.value[0].nazwa;
+          }
+          if (resZap.ok) zapotrzebowania.value = await resZap.json();
+        }
+
+        async function sprawdzSesje() {
+          const res = await fetch('/api/me');
+          if (res.ok) {
+            user.value = await res.json();
+            await zaladujDane();
+          }
+        }
+
+        async function zaloguj() {
+          bladLogowania.value = '';
+          const res = await fetch('/api/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(loginForm.value)
+          });
+          if (res.ok) {
+            user.value = await res.json();
+            loginForm.value = { login: '', haslo: '' };
+            await zaladujDane();
+          } else {
+            bladLogowania.value = 'Błędny login lub hasło.';
+          }
+        }
+
+        async function wyloguj() {
+          await fetch('/api/logout', { method: 'POST' });
+          user.value = null;
+          zapotrzebowania.value = [];
+        }
+
+        async function zlozZapotrzebowanie() {
+          const res = await fetch('/api/zapotrzebowania', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(noweForm.value)
+          });
+          if (res.ok) {
+            noweForm.value.ilosc = 1;
+            await zaladujDane();
+          }
+        }
+
+        async function zmienStan(id, stanRealizacji) {
+          const res = await fetch(`/api/zapotrzebowania/${id}/stan`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ stanRealizacji })
+          });
+          if (res.ok) await zaladujDane();
+        }
+
+        onMounted(sprawdzSesje);
+
+        return {
+          user, bladLogowania, loginForm, produkty, zapotrzebowania,
+          noweForm, stanyTekst, zaloguj, wyloguj, zlozZapotrzebowanie, zmienStan
+        };
+      }
+    }).mount('#app');
+  </script>
+</body>
+</html>
