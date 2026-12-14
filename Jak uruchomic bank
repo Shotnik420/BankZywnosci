@@ -1,5 +1,3 @@
-Napad na bank Napad na bank Napad na bank Napad na bank Napad na bank Napad na bank
-
 1. Wpisz tutaj w cmd docker compose up -d (wlaczasz bazke danych) 
 2. Wlacz apke komendą dotnet run
 3. zobacz co w konsoli jest powinieneś zobaczyć taki stek
