@@ -1,11 +1,9 @@
 using System.Security.Claims;
-using BankZywnosci.Data;
 using BankZywnosci.DTOs;
 using BankZywnosci.Models;
+using BankZywnosci.Services.Interfaces;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
 
 namespace BankZywnosci.Endpoints;
 
@@ -13,14 +11,10 @@ public static class AuthEndpoints
 {
     public static void MapAuthEndpoints(this WebApplication app)
     {
-        app.MapPost("/api/login", async (LoginDto dto, BankDbContext db, HttpContext http) =>
+        app.MapPost("/api/login", async (LoginDto dto, IAuthService authService, HttpContext http) =>
         {
-            var user = await db.Uzytkownicy.FirstOrDefaultAsync(u => u.Login == dto.Login);
+            var user = await authService.ZweryfikujUzytkownikaAsync(dto);
             if (user is null) return Results.Unauthorized();
-
-            var hasher = new PasswordHasher<User>();
-            var wynik = hasher.VerifyHashedPassword(user, user.HasloHash, dto.Haslo);
-            if (wynik == PasswordVerificationResult.Failed) return Results.Unauthorized();
 
             var claims = new List<Claim>
             {
@@ -34,7 +28,7 @@ public static class AuthEndpoints
                 CookieAuthenticationDefaults.AuthenticationScheme,
                 new ClaimsPrincipal(identity));
 
-            return Results.Ok(new { user.Login, user.Rola, user.NazwaOrganizacji });
+            return Results.Ok(user);
         });
 
         app.MapPost("/api/logout", async (HttpContext http) =>
@@ -47,12 +41,14 @@ public static class AuthEndpoints
         {
             if (user.Identity?.IsAuthenticated != true) return Results.Unauthorized();
 
-            return Results.Ok(new
-            {
-                Login = user.Identity.Name,
-                Rola = user.FindFirstValue(ClaimTypes.Role),
-                NazwaOrganizacji = user.FindFirstValue("NazwaOrganizacji")
-            });
+            return Results.Ok(new UserInfoDto(
+                user.Identity.Name ?? string.Empty,
+                user.FindFirstValue(ClaimTypes.Role) ?? string.Empty,
+                user.FindFirstValue("NazwaOrganizacji") ?? string.Empty));
         });
+
+        app.MapGet("/api/uzytkownicy/magazynierzy", async (IAuthService authService) =>
+            Results.Ok(await authService.PobierzMagazynierowAsync()))
+            .RequireAuthorization(p => p.RequireRole(RoleUzytkownika.Koordynator));
     }
 }

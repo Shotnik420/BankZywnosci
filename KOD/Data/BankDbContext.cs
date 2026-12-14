@@ -11,15 +11,23 @@ public class BankDbContext : DbContext
         Database.AutoTransactionBehavior = AutoTransactionBehavior.Never;
     }
 
+    public DbSet<Kategoria> Kategorie => Set<Kategoria>();
     public DbSet<Produkt> Produkty => Set<Produkt>();
     public DbSet<Zapotrzebowanie> Zapotrzebowania => Set<Zapotrzebowanie>();
     public DbSet<User> Uzytkownicy => Set<User>();
+    public DbSet<Powiadomienie> Powiadomienia => Set<Powiadomienie>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<Kategoria>().ToCollection("kategorie");
         modelBuilder.Entity<Produkt>().ToCollection("produkty");
-        modelBuilder.Entity<Zapotrzebowanie>().ToCollection("zapotrzebowania");
+        modelBuilder.Entity<Zapotrzebowanie>(entity =>
+        {
+            entity.ToCollection("zapotrzebowania");
+            entity.OwnsMany(z => z.DobraneProdukty);
+        });
         modelBuilder.Entity<User>().ToCollection("usery");
+        modelBuilder.Entity<Powiadomienie>().ToCollection("powiadomienia");
     }
 }

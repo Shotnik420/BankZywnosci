@@ -1,0 +1,9 @@
+using BankZywnosci.Models;
+
+namespace BankZywnosci.Repositories.Interfaces;
+
+public interface IUserRepository
+{
+    Task<User?> PobierzPoLoginieAsync(string login);
+    Task<List<User>> PobierzPoRoliAsync(string rola);
+}

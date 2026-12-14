@@ -1,15 +1,36 @@
 using BankZywnosci.Data;
 using BankZywnosci.Endpoints;
+using BankZywnosci.Repositories;
+using BankZywnosci.Repositories.Interfaces;
+using BankZywnosci.Services;
+using BankZywnosci.Services.Interfaces;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
 using MongoDB.Driver;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var mongoClient = new MongoClient("mongodb://localhost:27017");
+// Warstwa danych (MongoDB + EF Core)
+var mongoConnection = builder.Configuration.GetConnectionString("MongoDb") ?? "mongodb://localhost:27017";
+var mongoClient = new MongoClient(mongoConnection);
 builder.Services.AddDbContext<BankDbContext>(options =>
     options.UseMongoDB(mongoClient, "BankZywnosciDb"));
 
+// Warstwa repozytoriów (Data Access Layer)
+builder.Services.AddScoped<IKategoriaRepository, KategoriaRepository>();
+builder.Services.AddScoped<IProduktRepository, ProduktRepository>();
+builder.Services.AddScoped<IUserRepository, UserRepository>();
+builder.Services.AddScoped<IZapotrzebowanieRepository, ZapotrzebowanieRepository>();
+builder.Services.AddScoped<IPowiadomienieRepository, PowiadomienieRepository>();
+
+// Warstwa serwisów (Business Logic Layer)
+builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IProduktService, ProduktService>();
+builder.Services.AddScoped<IDoborAsortymentuService, DoborAsortymentuService>();
+builder.Services.AddScoped<IPowiadomienieService, PowiadomienieService>();
+builder.Services.AddScoped<IZapotrzebowanieService, ZapotrzebowanieService>();
+
+// Uwierzytelnianie i autoryzacja (Cookie Auth)
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
@@ -40,7 +61,9 @@ using (var scope = app.Services.CreateScope())
     DbInitializer.Seed(db);
 }
 
+// Warstwa prezentacji / API (Minimal API)
 app.MapAuthEndpoints();
 app.MapBankEndpoints();
+app.MapPowiadomieniaEndpoints();
 
 app.Run();

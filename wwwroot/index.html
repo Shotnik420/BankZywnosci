@@ -2,42 +2,95 @@
 <html lang="pl">
 <head>
   <meta charset="UTF-8">
-  <title>Bank Żywności – System Zapotrzebowań</title>
+  <title>Bank Żywności – System Obsługi Zapotrzebowań</title>
   <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 960px; margin: 30px auto; padding: 0 20px; background: #f8fafc; color: #0f172a; }
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 1180px; margin: 28px auto; padding: 0 20px; background: #f8fafc; color: #0f172a; }
     .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 20px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
-    .topbar { display: flex; justify-content: space-between; align-items: center; }
-    input, select, button { padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.95rem; }
-    .form-grid { display: grid; gap: 12px; max-width: 420px; }
-    button { background: #16a34a; color: white; border: none; cursor: pointer; font-weight: 600; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .topbar-actions { display: flex; gap: 8px; align-items: center; }
+    h2 { margin-top: 0; font-size: 1.2rem; }
+    h3 { margin-top: 0; font-size: 1.05rem; }
+    label { font-size: 0.85rem; font-weight: 600; color: #334155; display: block; margin-bottom: 4px; }
+    input, select, textarea, button { padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.92rem; font-family: inherit; }
+    input, select, textarea { width: 100%; background: #fff; }
+    .form-grid { display: grid; gap: 12px; max-width: 480px; }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+    @media (max-width: 820px) { .two-col { grid-template-columns: 1fr; } }
+    button { background: #16a34a; color: white; border: none; cursor: pointer; font-weight: 600; width: auto; }
     button:hover { background: #15803d; }
     button.secondary { background: #475569; }
-    button.btn-sm { padding: 5px 10px; font-size: 0.8rem; margin-right: 4px; }
+    button.secondary:hover { background: #334155; }
+    button.btn-sm { padding: 5px 10px; font-size: 0.8rem; }
+    button.btn-info { background: #0284c7; }
+    button.btn-info:hover { background: #0369a1; }
     button.btn-warn { background: #d97706; }
+    button.btn-warn:hover { background: #b45309; }
     button.btn-danger { background: #dc2626; }
+    button.btn-danger:hover { background: #b91c1c; }
+    button.btn-outline { background: #fff; color: #334155; border: 1px solid #cbd5e1; }
+    button.btn-outline:hover { background: #f1f5f9; }
+    .actions-row { display: flex; gap: 6px; flex-wrap: wrap; }
     table { width: 100%; border-collapse: collapse; margin-top: 12px; }
-    th, td { border-bottom: 1px solid #e2e8f0; padding: 10px; text-align: left; }
-    .mono { font-family: monospace; font-size: 0.85rem; }
-    .badge { padding: 4px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; }
+    th, td { border-bottom: 1px solid #e2e8f0; padding: 10px 8px; text-align: left; vertical-align: top; font-size: 0.88rem; }
+    th { color: #475569; font-weight: 600; background: #f8fafc; }
+    .mono { font-family: monospace; font-size: 0.8rem; color: #64748b; }
+    .muted { color: #64748b; font-size: 0.84rem; }
+    .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 0.77rem; font-weight: 600; white-space: nowrap; }
+    .role-badge { background: #e0e7ff; color: #3730a3; }
+    .cat-badge { background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; }
     .status-0 { background: #e0f2fe; color: #0369a1; }
     .status-1 { background: #fef3c7; color: #b45309; }
     .status-2 { background: #dcfce7; color: #15803d; }
     .status-3 { background: #fee2e2; color: #b91c1c; }
-    .error { color: #dc2626; font-weight: 600; }
+    .status-4 { background: #e2e8f0; color: #334155; }
+    .exp-soon { background: #fef3c7; color: #92400e; }
+    .exp-ok { background: #f1f5f9; color: #475569; }
+    .notif-typ-Edycja { background: #fef3c7; color: #92400e; }
+    .notif-typ-ZmianaStatusu { background: #e0f2fe; color: #075985; }
+    .error { color: #dc2626; font-weight: 600; margin: 6px 0 0; }
+    .toast { background: #ecfdf5; border: 1px solid #86efac; color: #166534; padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; font-weight: 500; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .demo-accounts { margin-top: 16px; padding-top: 14px; border-top: 1px solid #e2e8f0; }
+    .demo-accounts p { margin: 0 0 8px; font-size: 0.85rem; color: #475569; }
+    .notif-item { padding: 12px; border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+    .notif-unread { background: #f0f9ff; border-color: #7dd3fc; }
+    .preview-box { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 14px; }
+    .preview-box.ok { border-color: #86efac; background: #f0fdf4; }
+    .preview-box.warn { border-color: #fcd34d; background: #fffbeb; }
+    .item-list { margin: 6px 0 0; padding-left: 18px; }
+    .item-list li { margin-bottom: 4px; font-size: 0.86rem; }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 100; }
+    .modal { background: #fff; border-radius: 12px; padding: 22px; width: 100%; max-width: 500px; box-shadow: 0 20px 40px rgba(0,0,0,0.2); max-height: 90vh; overflow-y: auto; }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
   </style>
 </head>
 <body>
   <div id="app">
     <!-- EKRAN LOGOWANIA -->
-    <div v-if="!user" class="card" style="max-width: 400px; margin: 80px auto;">
-      <h2>Logowanie do Banku Żywności</h2>
+    <div v-if="!user" class="card" style="max-width: 440px; margin: 70px auto;">
+      <h2>Logowanie – System Bank Żywności</h2>
       <form @submit.prevent="zaloguj" class="form-grid">
-        <input v-model="loginForm.login" placeholder="Login (admin lub caritas)" required>
-        <input v-model="loginForm.haslo" type="password" placeholder="Hasło (admin123 lub caritas123)" required>
+        <div>
+          <label>Login</label>
+          <input v-model="loginForm.login" placeholder="np. koordynator, magazynier, caritas" required>
+        </div>
+        <div>
+          <label>Hasło</label>
+          <input v-model="loginForm.haslo" type="password" placeholder="Hasło" required>
+        </div>
         <button type="submit">Zaloguj się</button>
         <p v-if="bladLogowania" class="error">{{ bladLogowania }}</p>
       </form>
+
+      <div class="demo-accounts">
+        <p><strong>Konta demonstracyjne (Prototyp #1):</strong></p>
+        <div class="actions-row">
+          <button type="button" class="btn-sm btn-outline" @click="wypelnijDemo('koordynator', 'koord123')">Koordynator</button>
+          <button type="button" class="btn-sm btn-outline" @click="wypelnijDemo('magazynier', 'magazyn123')">Magazynier</button>
+          <button type="button" class="btn-sm btn-outline" @click="wypelnijDemo('caritas', 'caritas123')">Organizacja (Caritas)</button>
+        </div>
+      </div>
     </div>
 
     <!-- PANEL PO ZALOGOWANIU -->
@@ -45,91 +98,527 @@
       <div class="card topbar">
         <div>
           <strong>{{ user.nazwaOrganizacji }}</strong>
-          <span class="badge status-0" style="margin-left: 8px;">Rola: {{ user.rola }}</span>
+          <span class="badge role-badge" style="margin-left: 8px;">Rola: {{ user.rola }}</span>
+          <span class="muted" style="margin-left: 8px;">({{ user.login }})</span>
         </div>
-        <button @click="wyloguj" class="secondary">Wyloguj</button>
+        <div class="topbar-actions">
+          <button @click="zaladujDane" class="btn-outline btn-sm">Odśwież</button>
+          <button @click="wyloguj" class="secondary btn-sm">Wyloguj</button>
+        </div>
       </div>
 
-      <!-- FORMULARZ TYLKO DLA ORGANIZACJI -->
+      <div v-if="komunikat" class="toast">
+        <span>{{ komunikat }}</span>
+        <button class="btn-sm btn-outline" @click="komunikat = ''">Zamknij</button>
+      </div>
+
+      <p v-if="bladAkcji" class="error" style="margin-bottom: 14px;">{{ bladAkcji }}</p>
+
+      <!-- POWIADOMIENIA (DLA PRZEDSTAWICIELA ORGANIZACJI) -->
       <div v-if="user.rola === 'Organizacja'" class="card">
-        <h2>Złóż nowe zapotrzebowanie</h2>
-        <form @submit.prevent="zlozZapotrzebowanie" class="form-grid">
-          <select v-model="noweForm.nazwaProduktu" required>
-            <option v-for="p in produkty" :key="p.nazw" :value="p.nazwa">
-              {{ p.nazwa }} (dostępne: {{ p.iloscNaStanie }})
-            </option>
-          </select>
-          <input v-model.number="noweForm.ilosc" type="number" min="1" required>
-          <button type="submit">Wyślij zapotrzebowanie</button>
+        <div class="topbar" style="margin-bottom: 12px;">
+          <h2 style="margin: 0;">
+            Powiadomienia
+            <span v-if="nieprzeczytaneLiczba > 0" class="badge status-3" style="margin-left: 6px;">
+              {{ nieprzeczytaneLiczba }} nowe
+            </span>
+          </h2>
+          <button
+            v-if="nieprzeczytaneLiczba > 0"
+            @click="oznaczWszystkiePrzeczytane"
+            class="btn-sm btn-outline">
+            Oznacz wszystkie jako przeczytane
+          </button>
+        </div>
+
+        <p v-if="powiadomienia.length === 0" class="muted">Brak powiadomień.</p>
+
+        <div
+          v-for="n in powiadomienia"
+          :key="n.id"
+          :class="['notif-item', { 'notif-unread': !n.przeczytane }]">
+          <div>
+            <span :class="['badge', 'notif-typ-' + n.typ]" style="margin-right: 6px;">
+              {{ n.typ === 'Edycja' ? 'Edycja zapotrzebowania' : 'Zmiana statusu' }}
+            </span>
+            <span class="muted">{{ formatujDate(n.dataUtworzenia) }}</span>
+            <div style="margin-top: 6px;">{{ n.tresc }}</div>
+          </div>
+          <button
+            v-if="!n.przeczytane"
+            @click="oznaczPrzeczytane(n.id)"
+            class="btn-sm btn-info">
+            Przeczytane
+          </button>
+        </div>
+      </div>
+
+      <!-- FORMULARZ ZŁOŻENIA ZAPOTRZEBOWANIA NA KATEGORIĘ (TYLKO DLA ORGANIZACJI) -->
+      <div v-if="user.rola === 'Organizacja'" class="card">
+        <h2>Złóż nowe zapotrzebowanie na kategorię</h2>
+        <div class="two-col">
+          <form @submit.prevent="zlozZapotrzebowanie" class="form-grid" style="max-width: none;">
+            <div>
+              <label>Kategoria asortymentu</label>
+              <select v-model="noweForm.kategoria" @change="pobierzPodgladDoboru" required>
+                <option v-for="k in kategorie" :key="k.id" :value="k.nazwa">
+                  {{ k.nazwa }} (dostępne na stanie: {{ k.dostepnaIlosc }} szt.)
+                </option>
+              </select>
+              <p v-if="wybranaKategoriaOpis" class="muted" style="margin: 4px 0 0;">
+                {{ wybranaKategoriaOpis }}
+              </p>
+            </div>
+            <div>
+              <label>Potrzebna łączna ilość (szt.)</label>
+              <input
+                v-model.number="noweForm.ilosc"
+                @input="pobierzPodgladDoboru"
+                type="number"
+                min="1"
+                required>
+            </div>
+            <div class="actions-row">
+              <button type="submit">Wyślij zapotrzebowanie</button>
+              <button type="button" class="btn-outline" @click="pobierzPodgladDoboru">Przelicz dobór (FEFO)</button>
+            </div>
+          </form>
+
+          <!-- PODGLĄD ALGORYTMU DOBORU FEFO -->
+          <div
+            v-if="podgladDoboru"
+            :class="['preview-box', podgladDoboru.pelnePokrycie ? 'ok' : 'warn']">
+            <h3 style="margin-bottom: 6px;">Propozycja algorytmu doboru (FEFO)</h3>
+            <p style="margin: 0 0 8px; font-size: 0.88rem;">
+              {{ podgladDoboru.podsumowanie }}
+            </p>
+            <ul v-if="podgladDoboru.dobraneProdukty.length" class="item-list">
+              <li v-for="item in podgladDoboru.dobraneProdukty" :key="item.produktId">
+                <strong>{{ item.nazwaProduktu }}</strong> — {{ item.ilosc }} szt.
+                <span class="muted">
+                  ({{ item.dataWaznosci ? 'ważne do: ' + formatujDateKrotka(item.dataWaznosci) : 'bez daty ważności' }})
+                </span>
+              </li>
+            </ul>
+            <p v-else class="muted" style="margin: 0;">Brak produktów do dobrania w tej kategorii.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- FORMULARZ PRZYJĘCIA DARÓW NA STAN (TYLKO DLA MAGAZYNIERA) -->
+      <div v-if="user.rola === 'Magazynier'" class="card">
+        <h2>Przyjęcie darów na stan magazynowy</h2>
+        <p class="muted" style="margin-top: -6px; margin-bottom: 14px;">
+          Dodaj nowy produkt lub uzupełnij istniejącą partię (jeśli nazwa, kategoria i data ważności są takie same).
+        </p>
+        <form @submit.prevent="przyjmijDar" class="two-col" style="max-width: 760px;">
+          <div class="form-grid" style="max-width: none;">
+            <div>
+              <label>Nazwa produktu</label>
+              <input
+                v-model="darForm.nazwa"
+                list="istniejace-produkty"
+                placeholder="np. Ryż biały 1kg lub Makaron pełnoziarnisty 500g"
+                required>
+              <datalist id="istniejace-produkty">
+                <option v-for="nazwa in unikalneNazwyProduktow" :key="nazwa" :value="nazwa"></option>
+              </datalist>
+            </div>
+            <div>
+              <label>Kategoria</label>
+              <select v-model="darForm.kategoria" required>
+                <option v-for="k in kategorie" :key="k.id" :value="k.nazwa">
+                  {{ k.nazwa }}
+                </option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-grid" style="max-width: none;">
+            <div>
+              <label>Ilość przyjęta (szt.)</label>
+              <input v-model.number="darForm.ilosc" type="number" min="1" required>
+            </div>
+            <div>
+              <label>Data ważności (opcjonalnie)</label>
+              <input v-model="darForm.dataWaznosci" type="date" :min="dzisIso">
+            </div>
+            <div>
+              <button type="submit">Przyjmij dar na stan</button>
+            </div>
+          </div>
         </form>
       </div>
 
-      <!-- LISTA ZAPOTRZEBOWAŃ (DLA OBU RÓL) -->
+      <!-- LISTA ZAPOTRZEBOWAŃ (WSZYSTKIE ROLE) -->
       <div class="card">
-        <h2>{{ user.rola === 'Admin' ? 'Wszystkie zapotrzebowania (Panel Admina)' : 'Twoje zapotrzebowania' }}</h2>
-        <table>
+        <h2 v-if="user.rola === 'Koordynator'">Obsługa zapotrzebowań (Panel Koordynatora)</h2>
+        <h2 v-else-if="user.rola === 'Magazynier'">Zapotrzebowania przypisane do realizacji (Panel Magazyniera)</h2>
+        <h2 v-else>Twoje zapotrzebowania</h2>
+
+        <p v-if="zapotrzebowania.length === 0" class="muted">
+          {{ user.rola === 'Magazynier' ? 'Nie masz obecnie przypisanych zapotrzebowań.' : 'Brak zapotrzebowań do wyświetlenia.' }}
+        </p>
+
+        <table v-else>
           <thead>
             <tr>
-              <th>Numer</th>
-              <th v-if="user.rola === 'Admin'">Organizacja</th>
-              <th>Produkt</th>
-              <th>Ilość</th>
-              <th>Stan realizacji</th>
-              <th v-if="user.rola === 'Admin'">Akcje</th>
+              <th>Data</th>
+              <th v-if="user.rola !== 'Organizacja'">Organizacja</th>
+              <th>Kategoria i ilość</th>
+              <th>Dobrane produkty (algorytm FEFO)</th>
+              <th>Magazynier</th>
+              <th>Status</th>
+              <th>Uwagi</th>
+              <th v-if="user.rola !== 'Organizacja'">Akcje</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="z in zapotrzebowania" :key="z.id">
-              <td class="mono">{{ z.id }}</td>
-              <td v-if="user.rola === 'Admin'">{{ z.odbiorca }}</td>
-              <td>{{ z.nazwaProduktu }}</td>
-              <td>{{ z.ilosc }}</td>
+              <td class="mono">{{ formatujDate(z.dataUtworzenia) }}</td>
+              <td v-if="user.rola !== 'Organizacja'"><strong>{{ z.odbiorca }}</strong></td>
+              <td>
+                <span class="badge cat-badge">{{ z.kategoria }}</span>
+                <div style="margin-top: 4px;">
+                  Żądane: <strong>{{ z.ilosc }} szt.</strong>
+                </div>
+                <div class="muted">
+                  Dobrane: {{ z.lacznieDobrano }}/{{ z.ilosc }} szt.
+                </div>
+              </td>
+              <td>
+                <ul v-if="z.dobraneProdukty && z.dobraneProdukty.length" class="item-list" style="margin-top: 0;">
+                  <li v-for="p in z.dobraneProdukty" :key="p.produktId + p.nazwaProduktu">
+                    <strong>{{ p.nazwaProduktu }}</strong> × {{ p.ilosc }}
+                    <span v-if="p.dataWaznosci" class="muted">({{ formatujDateKrotka(p.dataWaznosci) }})</span>
+                  </li>
+                </ul>
+                <span v-else class="muted">{{ z.nazwaProduktu }}</span>
+              </td>
+              <td>
+                <span v-if="z.przypisanyMagazynierNazwa">{{ z.przypisanyMagazynierNazwa }}</span>
+                <span v-else class="muted">Nie przypisano</span>
+              </td>
               <td>
                 <span :class="['badge', 'status-' + z.stanRealizacji]">
-                  {{ stanyTekst[z.stanRealizacji] }}
+                  {{ stanyTekst[z.stanRealizacji] || 'Nieznany' }}
                 </span>
               </td>
-              <td v-if="user.rola === 'Admin'">
-                <button @click="zmienStan(z.id, 1)" class="btn-sm btn-warn">Realizuj</button>
-                <button @click="zmienStan(z.id, 2)" class="btn-sm">Do odbioru</button>
-                <button @click="zmienStan(z.id, 3)" class="btn-sm btn-danger">Odrzuć</button>
+              <td class="muted">{{ z.komentarzKoordynatora || '—' }}</td>
+
+              <!-- AKCJE KOORDYNATORA -->
+              <td v-if="user.rola === 'Koordynator'">
+                <div class="actions-row">
+                  <button
+                    v-if="z.stanRealizacji === 0"
+                    @click="otworzAkceptacje(z)"
+                    class="btn-sm">
+                    Akceptuj
+                  </button>
+                  <button
+                    v-if="z.stanRealizacji === 0"
+                    @click="otworzEdycje(z)"
+                    class="btn-sm btn-info">
+                    Edytuj
+                  </button>
+                  <button
+                    v-if="z.stanRealizacji !== 3 && z.stanRealizacji !== 4"
+                    @click="otworzOdrzucenie(z)"
+                    class="btn-sm btn-danger">
+                    Odrzuć
+                  </button>
+                  <button
+                    v-if="z.stanRealizacji === 1"
+                    @click="zmienStan(z.id, 2)"
+                    class="btn-sm btn-warn">
+                    Do odbioru
+                  </button>
+                  <button
+                    v-if="z.stanRealizacji === 2"
+                    @click="zmienStan(z.id, 4)"
+                    class="btn-sm secondary">
+                    Zrealizowane
+                  </button>
+                </div>
+              </td>
+
+              <!-- AKCJE MAGAZYNIERA -->
+              <td v-if="user.rola === 'Magazynier'">
+                <div class="actions-row">
+                  <button
+                    v-if="z.stanRealizacji === 1"
+                    @click="zmienStan(z.id, 2)"
+                    class="btn-sm">
+                    Gotowe do odbioru
+                  </button>
+                  <button
+                    v-if="z.stanRealizacji === 2"
+                    @click="zmienStan(z.id, 4)"
+                    class="btn-sm secondary">
+                    Oznacz jako zrealizowane
+                  </button>
+                  <span v-if="z.stanRealizacji !== 1 && z.stanRealizacji !== 2" class="muted">Zakończone</span>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- PODGLĄD STANU MAGAZYNOWEGO (KOORDYNATOR I MAGAZYNIER) -->
+      <div v-if="user.rola === 'Koordynator' || user.rola === 'Magazynier'" class="card">
+        <h2>Aktualny stan magazynowy (źródło dla algorytmu FEFO)</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Kategoria</th>
+              <th>Produkt</th>
+              <th>Ilość na stanie</th>
+              <th>Data ważności</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="p in produkty" :key="p.id">
+              <td><span class="badge cat-badge">{{ p.kategoria }}</span></td>
+              <td><strong>{{ p.nazwa }}</strong></td>
+              <td>{{ p.iloscNaStanie }} szt.</td>
+              <td>
+                <span v-if="p.dataWaznosci" :class="['badge', czyKrotkaData(p.dataWaznosci) ? 'exp-soon' : 'exp-ok']">
+                  {{ formatujDateKrotka(p.dataWaznosci) }}
+                  <template v-if="czyKrotkaData(p.dataWaznosci)"> (priorytet FEFO)</template>
+                </span>
+                <span v-else class="muted">Bez terminu</span>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
     </div>
+
+    <!-- MODAL: AKCEPTACJA + PRZYPISANIE MAGAZYNIERA -->
+    <div v-if="modalAkceptacji" class="modal-backdrop" @click.self="modalAkceptacji = null">
+      <div class="modal">
+        <h3>Akceptacja zapotrzebowania</h3>
+        <p class="muted">
+          <strong>{{ modalAkceptacji.odbiorca }}</strong> — kategoria <strong>{{ modalAkceptacji.kategoria }}</strong> ({{ modalAkceptacji.ilosc }} szt.).
+          Akceptacja zarezerwuje dobrane produkty ze stanu magazynowego (FEFO).
+        </p>
+        <div v-if="modalAkceptacji.dobraneProdukty?.length" class="preview-box ok" style="margin-bottom: 12px;">
+          <strong style="font-size: 0.86rem;">Dobrane pozycje do wydania:</strong>
+          <ul class="item-list">
+            <li v-for="p in modalAkceptacji.dobraneProdukty" :key="p.produktId">
+              {{ p.nazwaProduktu }} — <strong>{{ p.ilosc }} szt.</strong>
+              <span v-if="p.dataWaznosci" class="muted">({{ formatujDateKrotka(p.dataWaznosci) }})</span>
+            </li>
+          </ul>
+        </div>
+        <form @submit.prevent="zatwierdzAkceptacje" class="form-grid" style="max-width: none;">
+          <div>
+            <label>Przypisz magazyniera (wymagane)</label>
+            <select v-model="akceptacjaForm.magazynierLogin" required>
+              <option disabled value="">-- Wybierz magazyniera --</option>
+              <option v-for="m in magazynierzy" :key="m.login" :value="m.login">
+                {{ m.nazwa }} ({{ m.login }})
+              </option>
+            </select>
+          </div>
+          <div>
+            <label>Komentarz (opcjonalnie)</label>
+            <textarea v-model="akceptacjaForm.komentarzKoordynatora" rows="2" placeholder="np. Proszę przygotować do piątku"></textarea>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn-outline" @click="modalAkceptacji = null">Anuluj</button>
+            <button type="submit">Akceptuj, zarezerwuj stan i przypisz</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- MODAL: EDYCJA ZAPOTRZEBOWANIA -->
+    <div v-if="modalEdycji" class="modal-backdrop" @click.self="modalEdycji = null">
+      <div class="modal">
+        <h3>Edycja zapotrzebowania</h3>
+        <p class="muted">
+          Po zapisaniu algorytm FEFO ponownie dobierze produkty ze stanu, a <strong>{{ modalEdycji.odbiorca }}</strong> otrzyma powiadomienie.
+        </p>
+        <form @submit.prevent="zapiszEdycje" class="form-grid" style="max-width: none;">
+          <div>
+            <label>Kategoria</label>
+            <select v-model="edycjaForm.kategoria" required>
+              <option v-for="k in kategorie" :key="k.id" :value="k.nazwa">
+                {{ k.nazwa }} (dostępne: {{ k.dostepnaIlosc }} szt.)
+              </option>
+            </select>
+          </div>
+          <div>
+            <label>Ilość (szt.)</label>
+            <input v-model.number="edycjaForm.ilosc" type="number" min="1" required>
+          </div>
+          <div>
+            <label>Komentarz / powód edycji</label>
+            <textarea v-model="edycjaForm.komentarzKoordynatora" rows="2" placeholder="np. Skorygowano ilość według stanu magazynu"></textarea>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn-outline" @click="modalEdycji = null">Anuluj</button>
+            <button type="submit" class="btn-info">Zapisz zmiany</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- MODAL: ODRZUCENIE ZAPOTRZEBOWANIA -->
+    <div v-if="modalOdrzucenia" class="modal-backdrop" @click.self="modalOdrzucenia = null">
+      <div class="modal">
+        <h3>Odrzucenie zapotrzebowania</h3>
+        <p class="muted">
+          <strong>{{ modalOdrzucenia.odbiorca }}</strong> — kategoria <strong>{{ modalOdrzucenia.kategoria }}</strong> ({{ modalOdrzucenia.ilosc }} szt.)
+        </p>
+        <form @submit.prevent="zatwierdzOdrzucenie" class="form-grid" style="max-width: none;">
+          <div>
+            <label>Powód odrzucenia</label>
+            <textarea v-model="odrzucenieForm.powod" rows="3" placeholder="np. Brak towaru na stanie magazynowym" required></textarea>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn-outline" @click="modalOdrzucenia = null">Anuluj</button>
+            <button type="submit" class="btn-danger">Odrzuć zapotrzebowanie</button>
+          </div>
+        </form>
+      </div>
+    </div>
   </div>
 
   <script>
-    const { createApp, ref, onMounted } = Vue;
+    const { createApp, ref, computed, onMounted } = Vue;
 
     createApp({
       setup() {
         const user = ref(null);
         const bladLogowania = ref('');
+        const bladAkcji = ref('');
+        const komunikat = ref('');
         const loginForm = ref({ login: '', haslo: '' });
+
+        const kategorie = ref([]);
         const produkty = ref([]);
         const zapotrzebowania = ref([]);
-        const noweForm = ref({ nazwaProduktu: '', ilosc: 1 });
+        const magazynierzy = ref([]);
+        const powiadomienia = ref([]);
+        const noweForm = ref({ kategoria: '', ilosc: 25 });
+        const darForm = ref({ nazwa: '', kategoria: '', ilosc: 10, dataWaznosci: '' });
+        const podgladDoboru = ref(null);
+        const dzisIso = new Date().toISOString().split('T')[0];
+
+        const modalAkceptacji = ref(null);
+        const akceptacjaForm = ref({ magazynierLogin: '', komentarzKoordynatora: '' });
+
+        const modalEdycji = ref(null);
+        const edycjaForm = ref({ kategoria: '', ilosc: 1, komentarzKoordynatora: '' });
+
+        const modalOdrzucenia = ref(null);
+        const odrzucenieForm = ref({ powod: '' });
 
         const stanyTekst = {
           0: 'Złożone',
-          1: 'W trakcie realizacji',
+          1: 'Zaakceptowane (w realizacji)',
           2: 'Do odbioru',
-          3: 'Odrzucone'
+          3: 'Odrzucone',
+          4: 'Zrealizowane'
         };
 
+        const nieprzeczytaneLiczba = computed(() =>
+          powiadomienia.value.filter(n => !n.przeczytane).length
+        );
+
+        const wybranaKategoriaOpis = computed(() => {
+          const k = kategorie.value.find(x => x.nazwa === noweForm.value.kategoria);
+          return k ? k.opis : '';
+        });
+
+        const unikalneNazwyProduktow = computed(() =>
+          [...new Set(produkty.value.map(p => p.nazwa))].sort()
+        );
+
+        function wypelnijDemo(login, haslo) {
+          loginForm.value = { login, haslo };
+        }
+
+        function formatujDate(iso) {
+          if (!iso) return '—';
+          return new Date(iso).toLocaleString('pl-PL', {
+            year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit'
+          });
+        }
+
+        function formatujDateKrotka(iso) {
+          if (!iso) return '—';
+          return new Date(iso).toLocaleDateString('pl-PL', {
+            year: 'numeric', month: '2-digit', day: '2-digit'
+          });
+        }
+
+        function czyKrotkaData(iso) {
+          if (!iso) return false;
+          const dni = (new Date(iso) - new Date()) / (1000 * 60 * 60 * 24);
+          return dni <= 10;
+        }
+
+        async function pobierzPodgladDoboru() {
+          if (!noweForm.value.kategoria || !noweForm.value.ilosc || noweForm.value.ilosc < 1) {
+            podgladDoboru.value = null;
+            return;
+          }
+          const res = await fetch('/api/zapotrzebowania/podglad-doboru', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(noweForm.value)
+          });
+          if (res.ok) {
+            podgladDoboru.value = await res.json();
+          }
+        }
+
         async function zaladujDane() {
-          const [resProd, resZap] = await Promise.all([
+          bladAkcji.value = '';
+          const zadania = [
+            fetch('/api/kategorie'),
             fetch('/api/produkty'),
             fetch('/api/zapotrzebowania')
-          ]);
-          if (resProd.ok) {
-            produkty.value = await resProd.json();
-            if (produkty.value.length) noweForm.value.nazwaProduktu = produkty.value[0].nazwa;
+          ];
+
+          if (user.value?.rola === 'Koordynator') {
+            zadania.push(fetch('/api/uzytkownicy/magazynierzy'));
+          } else if (user.value?.rola === 'Organizacja') {
+            zadania.push(fetch('/api/powiadomienia'));
           }
-          if (resZap.ok) zapotrzebowania.value = await resZap.json();
+
+          const odpowiedzi = await Promise.all(zadania);
+          if (odpowiedzi[0].ok) {
+            kategorie.value = await odpowiedzi[0].json();
+            if (kategorie.value.length && !noweForm.value.kategoria) {
+              noweForm.value.kategoria = kategorie.value[0].nazwa;
+            }
+            if (kategorie.value.length && !darForm.value.kategoria) {
+              darForm.value.kategoria = kategorie.value[0].nazwa;
+            }
+          }
+          if (odpowiedzi[1].ok) {
+            produkty.value = await odpowiedzi[1].json();
+          }
+          if (odpowiedzi[2].ok) {
+            zapotrzebowania.value = await odpowiedzi[2].json();
+          }
+          if (odpowiedzi[3]?.ok) {
+            if (user.value?.rola === 'Koordynator') {
+              magazynierzy.value = await odpowiedzi[3].json();
+            } else if (user.value?.rola === 'Organizacja') {
+              powiadomienia.value = await odpowiedzi[3].json();
+            }
+          }
+
+          if (user.value?.rola === 'Organizacja') {
+            await pobierzPodgladDoboru();
+          }
         }
 
         async function sprawdzSesje() {
@@ -142,6 +631,7 @@
 
         async function zaloguj() {
           bladLogowania.value = '';
+          komunikat.value = '';
           const res = await fetch('/api/login', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -160,34 +650,174 @@
           await fetch('/api/logout', { method: 'POST' });
           user.value = null;
           zapotrzebowania.value = [];
+          powiadomienia.value = [];
+          magazynierzy.value = [];
+          podgladDoboru.value = null;
+          komunikat.value = '';
+          bladAkcji.value = '';
         }
 
         async function zlozZapotrzebowanie() {
+          bladAkcji.value = '';
           const res = await fetch('/api/zapotrzebowania', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(noweForm.value)
           });
           if (res.ok) {
-            noweForm.value.ilosc = 1;
+            const utworzone = await res.json();
+            komunikat.value = `Zapotrzebowanie złożone! ${utworzone.podsumowanieDoboru || ''}`;
             await zaladujDane();
+          } else {
+            const err = await res.json().catch(() => ({}));
+            bladAkcji.value = err.error || 'Nie udało się złożyć zapotrzebowania.';
+          }
+        }
+
+        async function przyjmijDar() {
+          bladAkcji.value = '';
+          const payload = {
+            nazwa: darForm.value.nazwa,
+            kategoria: darForm.value.kategoria,
+            ilosc: darForm.value.ilosc,
+            dataWaznosci: darForm.value.dataWaznosci ? darForm.value.dataWaznosci : null
+          };
+
+          const res = await fetch('/api/produkty/przyjecie', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+
+          if (res.ok) {
+            const zapisany = await res.json();
+            komunikat.value = `Przyjęto dar: ${zapisany.nazwa} (kategoria: ${zapisany.kategoria}, aktualny stan partii: ${zapisany.iloscNaStanie} szt.).`;
+            darForm.value.nazwa = '';
+            darForm.value.ilosc = 10;
+            darForm.value.dataWaznosci = '';
+            await zaladujDane();
+          } else {
+            const err = await res.json().catch(() => ({}));
+            bladAkcji.value = err.error || 'Nie udało się przyjąć daru na stan.';
+          }
+        }
+
+        function otworzAkceptacje(z) {
+          modalAkceptacji.value = z;
+          akceptacjaForm.value = {
+            magazynierLogin: magazynierzy.value[0]?.login || '',
+            komentarzKoordynatora: ''
+          };
+        }
+
+        async function zatwierdzAkceptacje() {
+          bladAkcji.value = '';
+          const res = await fetch(`/api/zapotrzebowania/${modalAkceptacji.value.id}/akceptuj`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(akceptacjaForm.value)
+          });
+          if (res.ok) {
+            modalAkceptacji.value = null;
+            komunikat.value = 'Zapotrzebowanie zaakceptowane! Produkty zostały zdjęte ze stanu (FEFO), przypisano magazyniera i wysłano powiadomienie.';
+            await zaladujDane();
+          } else {
+            const err = await res.json().catch(() => ({}));
+            bladAkcji.value = err.error || 'Błąd podczas akceptacji zapotrzebowania.';
+          }
+        }
+
+        function otworzEdycje(z) {
+          modalEdycji.value = z;
+          edycjaForm.value = {
+            kategoria: z.kategoria || kategorie.value[0]?.nazwa || 'Jedzenie',
+            ilosc: z.ilosc,
+            komentarzKoordynatora: z.komentarzKoordynatora || ''
+          };
+        }
+
+        async function zapiszEdycje() {
+          bladAkcji.value = '';
+          const res = await fetch(`/api/zapotrzebowania/${modalEdycji.value.id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(edycjaForm.value)
+          });
+          if (res.ok) {
+            modalEdycji.value = null;
+            komunikat.value = 'Zapotrzebowanie zaktualizowane, algorytm FEFO przeliczył dobór i wysłano powiadomienie.';
+            await zaladujDane();
+          } else {
+            const err = await res.json().catch(() => ({}));
+            bladAkcji.value = err.error || 'Błąd podczas edycji zapotrzebowania.';
+          }
+        }
+
+        function otworzOdrzucenie(z) {
+          modalOdrzucenia.value = z;
+          odrzucenieForm.value = { powod: '' };
+        }
+
+        async function zatwierdzOdrzucenie() {
+          bladAkcji.value = '';
+          const res = await fetch(`/api/zapotrzebowania/${modalOdrzucenia.value.id}/odrzuc`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(odrzucenieForm.value)
+          });
+          if (res.ok) {
+            modalOdrzucenia.value = null;
+            komunikat.value = 'Zapotrzebowanie zostało odrzucone. Powiadomienie wysłano do organizacji.';
+            await zaladujDane();
+          } else {
+            const err = await res.json().catch(() => ({}));
+            bladAkcji.value = err.error || 'Błąd podczas odrzucania zapotrzebowania.';
           }
         }
 
         async function zmienStan(id, stanRealizacji) {
+          bladAkcji.value = '';
           const res = await fetch(`/api/zapotrzebowania/${id}/stan`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ stanRealizacji })
+            body: JSON.stringify({ stanRealizacji, komentarz: null })
           });
+          if (res.ok) {
+            komunikat.value = `Status zaktualizowany na "${stanyTekst[stanRealizacji]}". Powiadomienie wysłano do organizacji.`;
+            await zaladujDane();
+          } else {
+            const err = await res.json().catch(() => ({}));
+            bladAkcji.value = err.error || 'Nie udało się zmienić statusu.';
+          }
+        }
+
+        async function oznaczPrzeczytane(id) {
+          const res = await fetch(`/api/powiadomienia/${id}/przeczytaj`, { method: 'PATCH' });
+          if (res.ok) await zaladujDane();
+        }
+
+        async function oznaczWszystkiePrzeczytane() {
+          const res = await fetch('/api/powiadomienia/przeczytaj-wszystkie', { method: 'PATCH' });
           if (res.ok) await zaladujDane();
         }
 
         onMounted(sprawdzSesje);
 
         return {
-          user, bladLogowania, loginForm, produkty, zapotrzebowania,
-          noweForm, stanyTekst, zaloguj, wyloguj, zlozZapotrzebowanie, zmienStan
+          user, bladLogowania, bladAkcji, komunikat, loginForm,
+          kategorie, produkty, zapotrzebowania, magazynierzy, powiadomienia,
+          nieprzeczytaneLiczba, wybranaKategoriaOpis, unikalneNazwyProduktow,
+          noweForm, darForm, dzisIso, podgladDoboru, stanyTekst,
+          modalAkceptacji, akceptacjaForm,
+          modalEdycji, edycjaForm,
+          modalOdrzucenia, odrzucenieForm,
+          wypelnijDemo, formatujDate, formatujDateKrotka, czyKrotkaData,
+          pobierzPodgladDoboru, zaladujDane,
+          zaloguj, wyloguj, zlozZapotrzebowanie, przyjmijDar,
+          otworzAkceptacje, zatwierdzAkceptacje,
+          otworzEdycje, zapiszEdycje,
+          otworzOdrzucenie, zatwierdzOdrzucenie,
+          zmienStan, oznaczPrzeczytane, oznaczWszystkiePrzeczytane
         };
       }
     }).mount('#app');

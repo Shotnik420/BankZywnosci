@@ -2,9 +2,9 @@ using MongoDB.Bson;
 
 namespace BankZywnosci.Models;
 
-public class Produkt
+public class Kategoria
 {
     public ObjectId Id { get; set; }
     public string Nazwa { get; set; } = string.Empty;
-    public int IloscNaStanie { get; set; }
+    public string Opis { get; set; } = string.Empty;
 }
