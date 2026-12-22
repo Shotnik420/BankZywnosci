@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 using MongoDB.Driver;
 
 var builder = WebApplication.CreateBuilder(args);
-// uwuwuwu
+
 // Warstwa danych (MongoDB + EF Core)
 var mongoConnection = builder.Configuration.GetConnectionString("MongoDb") ?? "mongodb://localhost:27017";
 var mongoClient = new MongoClient(mongoConnection);
