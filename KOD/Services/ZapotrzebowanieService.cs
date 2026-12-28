@@ -11,7 +11,8 @@ public class ZapotrzebowanieService(
     IUserRepository userRepository,
     IKategoriaRepository kategoriaRepository,
     IDoborAsortymentuService doborAsortymentuService,
-    IPowiadomienieService powiadomienieService) : IZapotrzebowanieService
+    IPowiadomienieService powiadomienieService,
+    IRuchMagazynowyService ruchMagazynowyService) : IZapotrzebowanieService
 {
     public async Task<List<ZapotrzebowanieDto>> PobierzDlaUzytkownikaAsync(string login, string rola, string nazwaOrganizacji)
     {
@@ -113,7 +114,7 @@ public class ZapotrzebowanieService(
         return ServiceResult<ZapotrzebowanieDto>.Ok(MapujDoDto(zap));
     }
 
-    public async Task<ServiceResult<ZapotrzebowanieDto>> AkceptujAsync(string id, AkceptacjaZapotrzebowaniaDto dto)
+    public async Task<ServiceResult<ZapotrzebowanieDto>> AkceptujAsync(string id, AkceptacjaZapotrzebowaniaDto dto, string operatorNazwa)
     {
         if (!ObjectId.TryParse(id, out var objectId))
             return ServiceResult<ZapotrzebowanieDto>.Fail(ServiceErrorType.BadRequest, "Nieprawidłowy identyfikator zapotrzebowania.");
@@ -153,6 +154,8 @@ public class ZapotrzebowanieService(
         zap.DataAktualizacji = DateTime.UtcNow;
 
         await zapotrzebowanieRepository.ZapiszZmianyAsync();
+
+        await ruchMagazynowyService.ZarejestrujWydaniaAsync(zap, wynikDoboru.DobraneProdukty, operatorNazwa);
 
         var listaPozycji = string.Join(", ", wynikDoboru.DobraneProdukty.Select(p => $"{p.NazwaProduktu} x{p.Ilosc}"));
         var opis = $"Przypisany magazynier: {magazynier.NazwaOrganizacji}. Dobrane produkty: {listaPozycji}.";

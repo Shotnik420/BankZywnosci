@@ -25,6 +25,7 @@ import TopBar from '@/components/TopBar.vue';
 import NotificationsCard from '@/components/NotificationsCard.vue';
 import NewRequestCard from '@/components/NewRequestCard.vue';
 import DonationIntakeCard from '@/components/DonationIntakeCard.vue';
+import FlowReportCard from '@/components/FlowReportCard.vue';
 import RequestsTableCard from '@/components/RequestsTableCard.vue';
 import InventoryCard from '@/components/InventoryCard.vue';
 import AcceptRequestModal from '@/components/AcceptRequestModal.vue';
@@ -267,6 +268,11 @@ onMounted(sprawdzSesje);
       :kategorie="kategorie"
       :produkty="produkty"
       @submit="przyjmijDar"
+    />
+
+    <FlowReportCard
+      v-if="user.rola === 'Koordynator'"
+      :kategorie="kategorie"
     />
 
     <RequestsTableCard

@@ -7,7 +7,8 @@ namespace BankZywnosci.Services;
 
 public class ProduktService(
     IProduktRepository produktRepository,
-    IKategoriaRepository kategoriaRepository) : IProduktService
+    IKategoriaRepository kategoriaRepository,
+    IRuchMagazynowyService ruchMagazynowyService) : IProduktService
 {
     public async Task<List<ProduktDto>> PobierzWszystkieAsync()
     {
@@ -40,7 +41,7 @@ public class ProduktService(
         }).ToList();
     }
 
-    public async Task<ServiceResult<ProduktDto>> PrzyjmijDarAsync(PrzyjecieDaruDto dto)
+    public async Task<ServiceResult<ProduktDto>> PrzyjmijDarAsync(PrzyjecieDaruDto dto, string operatorNazwa)
     {
         if (string.IsNullOrWhiteSpace(dto.Nazwa))
             return ServiceResult<ProduktDto>.Fail(ServiceErrorType.BadRequest, "Nazwa produktu jest wymagana.");
@@ -73,6 +74,7 @@ public class ProduktService(
         {
             istniejacaPartia.IloscNaStanie += dto.Ilosc;
             await produktRepository.ZapiszZmianyAsync();
+            await ruchMagazynowyService.ZarejestrujPrzyjecieAsync(istniejacaPartia, dto.Ilosc, operatorNazwa);
             return ServiceResult<ProduktDto>.Ok(MapujDoDto(istniejacaPartia));
         }
 
@@ -85,6 +87,7 @@ public class ProduktService(
         };
 
         await produktRepository.DodajAsync(nowyProdukt);
+        await ruchMagazynowyService.ZarejestrujPrzyjecieAsync(nowyProdukt, dto.Ilosc, operatorNazwa);
         return ServiceResult<ProduktDto>.Ok(MapujDoDto(nowyProdukt));
     }
 

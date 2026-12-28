@@ -61,6 +61,9 @@ public static class DbInitializer
         DodajUzytkownikaJesliBrak(db, hasher, "caritas", "caritas123", RoleUzytkownika.Organizacja, "Caritas Oddział Miejski");
 
         db.SaveChanges();
+
+        // 6. Przykładowa historia ruchów magazynowych (tylko jeśli kolekcja jest pusta)
+        RuchyMagazynoweSeed.SeedJesliPusta(db);
     }
 
     private static void DodajKategorieJesliBrak(BankDbContext db, string nazwa, string opis)
