@@ -1,0 +1,342 @@
+@startuml BankZywnosci
+title System Bank Żywności — Diagram klas (Architektura warstwowa)
+
+top to bottom direction
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam linetype ortho
+
+' =========================================================
+' WARSTWA PREZENTACJI / API (KOD/Endpoints)
+' =========================================================
+package "Warstwa prezentacji (BankZywnosci.Endpoints)" #EEF2FF {
+    class AuthEndpoints <<static>> {
+        + {static} MapAuthEndpoints(app: WebApplication): void
+    }
+
+    class BankEndpoints <<static>> {
+        + {static} MapBankEndpoints(app: WebApplication): void
+        - {static} MapujBlad(errorType: ServiceErrorType, message: string?): IResult
+    }
+
+    class PowiadomieniaEndpoints <<static>> {
+        + {static} MapPowiadomieniaEndpoints(app: WebApplication): void
+    }
+}
+
+' =========================================================
+' WARSTWA LOGIKI BIZNESOWEJ (KOD/Services)
+' =========================================================
+package "Warstwa logiki biznesowej (BankZywnosci.Services)" #ECFDF5 {
+    enum ServiceErrorType {
+        None
+        BadRequest
+        NotFound
+        Forbidden
+    }
+
+    class ServiceResult {
+        + Success: bool
+        + ErrorType: ServiceErrorType
+        + ErrorMessage: string?
+        + {static} Ok(): ServiceResult
+        + {static} Fail(errorType: ServiceErrorType, message: string): ServiceResult
+    }
+
+    class "ServiceResult<T>" as ServiceResultT {
+        + Success: bool
+        + Value: T?
+        + ErrorType: ServiceErrorType
+        + ErrorMessage: string?
+        + {static} Ok(value: T): ServiceResult<T>
+        + {static} Fail(errorType: ServiceErrorType, message: string): ServiceResult<T>
+    }
+
+    interface IAuthService {
+        + ZweryfikujUzytkownikaAsync(dto: LoginDto): Task<UserInfoDto?>
+        + PobierzMagazynierowAsync(): Task<List<MagazynierDto>>
+    }
+
+    class AuthService {
+        - userRepository: IUserRepository
+        + ZweryfikujUzytkownikaAsync(dto: LoginDto): Task<UserInfoDto?>
+        + PobierzMagazynierowAsync(): Task<List<MagazynierDto>>
+    }
+
+    interface IProduktService {
+        + PobierzWszystkieAsync(): Task<List<ProduktDto>>
+        + PobierzKategorieAsync(): Task<List<KategoriaDto>>
+        + PrzyjmijDarAsync(dto: PrzyjecieDaruDto): Task<ServiceResult<ProduktDto>>
+    }
+
+    class ProduktService {
+        - produktRepository: IProduktRepository
+        - kategoriaRepository: IKategoriaRepository
+        + PobierzWszystkieAsync(): Task<List<ProduktDto>>
+        + PobierzKategorieAsync(): Task<List<KategoriaDto>>
+        + PrzyjmijDarAsync(dto: PrzyjecieDaruDto): Task<ServiceResult<ProduktDto>>
+    }
+
+    interface IDoborAsortymentuService {
+        + DobierzProduktyAsync(kategoria: string, zadanaIlosc: int): Task<WynikDoboruDto>
+        + ZarezerwujZeStanuAsync(kategoria: string, zadanaIlosc: int): Task<WynikDoboruDto>
+    }
+
+    class DoborAsortymentuService {
+        - produktRepository: IProduktRepository
+        + DobierzProduktyAsync(kategoria: string, zadanaIlosc: int): Task<WynikDoboruDto>
+        + ZarezerwujZeStanuAsync(kategoria: string, zadanaIlosc: int): Task<WynikDoboruDto>
+        - WykonajDoborAsync(kategoria: string, zadanaIlosc: int, odejmijZeStanu: bool): Task<(WynikDoboruDto, bool)>
+    }
+
+    interface IPowiadomienieService {
+        + PobierzDlaOrganizacjiAsync(nazwaOrganizacji: string): Task<List<PowiadomienieDto>>
+        + WyslijPowiadomienieOEdycjiAsync(zapotrzebowanie: Zapotrzebowanie, opisZmiany: string): Task
+        + WyslijPowiadomienieOZmianieStatusuAsync(zapotrzebowanie: Zapotrzebowanie, dodatkowyOpis: string?): Task
+        + OznaczJakoPrzeczytaneAsync(id: string, nazwaOrganizacji: string): Task<ServiceResult>
+        + OznaczWszystkieJakoPrzeczytaneAsync(nazwaOrganizacji: string): Task
+    }
+
+    class PowiadomienieService {
+        - powiadomienieRepository: IPowiadomienieRepository
+        + PobierzDlaOrganizacjiAsync(nazwaOrganizacji: string): Task<List<PowiadomienieDto>>
+        + WyslijPowiadomienieOEdycjiAsync(zapotrzebowanie: Zapotrzebowanie, opisZmiany: string): Task
+        + WyslijPowiadomienieOZmianieStatusuAsync(zapotrzebowanie: Zapotrzebowanie, dodatkowyOpis: string?): Task
+        + OznaczJakoPrzeczytaneAsync(id: string, nazwaOrganizacji: string): Task<ServiceResult>
+        + OznaczWszystkieJakoPrzeczytaneAsync(nazwaOrganizacji: string): Task
+    }
+
+    interface IZapotrzebowanieService {
+        + PobierzDlaUzytkownikaAsync(login: string, rola: string, nazwaOrganizacji: string): Task<List<ZapotrzebowanieDto>>
+        + UtworzAsync(dto: NoweZapotrzebowanieDto, login: string, nazwaOrganizacji: string): Task<ServiceResult<ZapotrzebowanieDto>>
+        + EdytujAsync(id: string, dto: EdycjaZapotrzebowaniaDto): Task<ServiceResult<ZapotrzebowanieDto>>
+        + AkceptujAsync(id: string, dto: AkceptacjaZapotrzebowaniaDto): Task<ServiceResult<ZapotrzebowanieDto>>
+        + OdrzucAsync(id: string, dto: OdrzucenieZapotrzebowaniaDto): Task<ServiceResult<ZapotrzebowanieDto>>
+        + ZmienStanAsync(id: string, dto: ZmianaStanuDto, login: string, rola: string): Task<ServiceResult<ZapotrzebowanieDto>>
+    }
+
+    class ZapotrzebowanieService {
+        - zapotrzebowanieRepository: IZapotrzebowanieRepository
+        - userRepository: IUserRepository
+        - kategoriaRepository: IKategoriaRepository
+        - doborAsortymentuService: IDoborAsortymentuService
+        - powiadomienieService: IPowiadomienieService
+        + PobierzDlaUzytkownikaAsync(login: string, rola: string, nazwaOrganizacji: string): Task<List<ZapotrzebowanieDto>>
+        + UtworzAsync(dto: NoweZapotrzebowanieDto, login: string, nazwaOrganizacji: string): Task<ServiceResult<ZapotrzebowanieDto>>
+        + EdytujAsync(id: string, dto: EdycjaZapotrzebowaniaDto): Task<ServiceResult<ZapotrzebowanieDto>>
+        + AkceptujAsync(id: string, dto: AkceptacjaZapotrzebowaniaDto): Task<ServiceResult<ZapotrzebowanieDto>>
+        + OdrzucAsync(id: string, dto: OdrzucenieZapotrzebowaniaDto): Task<ServiceResult<ZapotrzebowanieDto>>
+        + ZmienStanAsync(id: string, dto: ZmianaStanuDto, login: string, rola: string): Task<ServiceResult<ZapotrzebowanieDto>>
+    }
+}
+
+' =========================================================
+' WARSTWA DOSTĘPU DO DANYCH (KOD/Repositories & KOD/Data)
+' =========================================================
+package "Warstwa dostępu do danych (BankZywnosci.Repositories)" #FFFBEB {
+    interface IUserRepository {
+        + PobierzPoLoginieAsync(login: string): Task<User?>
+        + PobierzPoRoliAsync(rola: string): Task<List<User>>
+    }
+    class UserRepository {
+        - db: BankDbContext
+    }
+
+    interface IKategoriaRepository {
+        + PobierzWszystkieAsync(): Task<List<Kategoria>>
+        + PobierzPoNazwieAsync(nazwa: string): Task<Kategoria?>
+    }
+    class KategoriaRepository {
+        - db: BankDbContext
+    }
+
+    interface IProduktRepository {
+        + PobierzWszystkieAsync(): Task<List<Produkt>>
+        + PobierzPoKategoriiAsync(kategoria: string): Task<List<Produkt>>
+        + PobierzPoIdAsync(id: ObjectId): Task<Produkt?>
+        + DodajAsync(produkt: Produkt): Task
+        + ZapiszZmianyAsync(): Task
+    }
+    class ProduktRepository {
+        - db: BankDbContext
+    }
+
+    interface IZapotrzebowanieRepository {
+        + PobierzWszystkieAsync(): Task<List<Zapotrzebowanie>>
+        + PobierzDlaOrganizacjiAsync(nazwaOrganizacji: string): Task<List<Zapotrzebowanie>>
+        + PobierzDlaMagazynieraAsync(magazynierLogin: string): Task<List<Zapotrzebowanie>>
+        + PobierzPoIdAsync(id: ObjectId): Task<Zapotrzebowanie?>
+        + DodajAsync(zapotrzebowanie: Zapotrzebowanie): Task
+        + ZapiszZmianyAsync(): Task
+    }
+    class ZapotrzebowanieRepository {
+        - db: BankDbContext
+    }
+
+    interface IPowiadomienieRepository {
+        + PobierzDlaOrganizacjiAsync(nazwaOrganizacji: string): Task<List<Powiadomienie>>
+        + PobierzPoIdAsync(id: ObjectId): Task<Powiadomienie?>
+        + DodajAsync(powiadomienie: Powiadomienie): Task
+        + ZapiszZmianyAsync(): Task
+    }
+    class PowiadomienieRepository {
+        - db: BankDbContext
+    }
+}
+
+package "Persystencja (BankZywnosci.Data)" #F1F5F9 {
+    class BankDbContext {
+        + Kategorie: DbSet<Kategoria>
+        + Produkty: DbSet<Produkt>
+        + Zapotrzebowania: DbSet<Zapotrzebowanie>
+        + Uzytkownicy: DbSet<User>
+        + Powiadomienia: DbSet<Powiadomienie>
+        # OnModelCreating(modelBuilder: ModelBuilder): void
+    }
+
+    class DbInitializer <<static>> {
+        + {static} Seed(db: BankDbContext): void
+    }
+}
+
+' =========================================================
+' WARSTWA DOMENY (KOD/Models)
+' =========================================================
+package "Warstwa domeny (BankZywnosci.Models)" #FEF2F2 {
+    class User {
+        + Id: ObjectId
+        + Login: string
+        + HasloHash: string
+        + Rola: string
+        + NazwaOrganizacji: string
+    }
+
+    class Kategoria {
+        + Id: ObjectId
+        + Nazwa: string
+        + Opis: string
+    }
+
+    class Produkt {
+        + Id: ObjectId
+        + Nazwa: string
+        + Kategoria: string?
+        + IloscNaStanie: int
+        + DataWaznosci: DateTime?
+    }
+
+    class Zapotrzebowanie {
+        + Id: ObjectId
+        + Odbiorca: string
+        + OdbiorcaLogin: string?
+        + Kategoria: string?
+        + NazwaProduktu: string
+        + Ilosc: int
+        + StanRealizacji: int
+        + DobraneProdukty: List<PozycjaZapotrzebowania>
+        + LacznieDobrano: int?
+        + PodsumowanieDoboru: string?
+        + PrzypisanyMagazynier: string?
+        + PrzypisanyMagazynierNazwa: string?
+        + KomentarzKoordynatora: string?
+        + DataUtworzenia: DateTime
+        + DataAktualizacji: DateTime?
+    }
+
+    class PozycjaZapotrzebowania {
+        + ProduktId: string
+        + NazwaProduktu: string
+        + Ilosc: int
+        + DataWaznosci: DateTime?
+    }
+
+    class Powiadomienie {
+        + Id: ObjectId
+        + OdbiorcaOrganizacja: string
+        + OdbiorcaLogin: string?
+        + ZapotrzebowanieId: string
+        + Typ: string
+        + Tresc: string
+        + Przeczytane: bool
+        + DataUtworzenia: DateTime
+    }
+
+    enum StatusRealizacji {
+        Zlozone = 0
+        Zaakceptowane = 1
+        DoOdbioru = 2
+        Odrzucone = 3
+        Zrealizowane = 4
+    }
+
+    class RoleUzytkownika <<static>> {
+        + {static} Koordynator: string
+        + {static} Magazynier: string
+        + {static} Organizacja: string
+    }
+}
+
+' =========================================================
+' RELACJE — REALIZACJE INTERFEJSÓW
+' =========================================================
+AuthService ..|> IAuthService
+ProduktService ..|> IProduktService
+DoborAsortymentuService ..|> IDoborAsortymentuService
+PowiadomienieService ..|> IPowiadomienieService
+ZapotrzebowanieService ..|> IZapotrzebowanieService
+
+UserRepository ..|> IUserRepository
+KategoriaRepository ..|> IKategoriaRepository
+ProduktRepository ..|> IProduktRepository
+ZapotrzebowanieRepository ..|> IZapotrzebowanieRepository
+PowiadomienieRepository ..|> IPowiadomienieRepository
+
+' =========================================================
+' RELACJE — KOMUNIKACJA MIĘDZYWARSTWOWA
+' =========================================================
+AuthEndpoints ..> IAuthService
+BankEndpoints ..> IProduktService
+BankEndpoints ..> IDoborAsortymentuService
+BankEndpoints ..> IZapotrzebowanieService
+PowiadomieniaEndpoints ..> IPowiadomienieService
+
+AuthService --> IUserRepository
+ProduktService --> IProduktRepository
+ProduktService --> IKategoriaRepository
+DoborAsortymentuService --> IProduktRepository
+PowiadomienieService --> IPowiadomienieRepository
+ZapotrzebowanieService --> IZapotrzebowanieRepository
+ZapotrzebowanieService --> IUserRepository
+ZapotrzebowanieService --> IKategoriaRepository
+ZapotrzebowanieService --> IDoborAsortymentuService
+ZapotrzebowanieService --> IPowiadomienieService
+
+ServiceResult --> ServiceErrorType
+ServiceResultT --> ServiceErrorType
+
+UserRepository --> BankDbContext
+KategoriaRepository --> BankDbContext
+ProduktRepository --> BankDbContext
+ZapotrzebowanieRepository --> BankDbContext
+PowiadomienieRepository --> BankDbContext
+DbInitializer ..> BankDbContext
+
+' =========================================================
+' RELACJE — MODEL DOMENOWY
+' =========================================================
+BankDbContext --> "0..*" User
+BankDbContext --> "0..*" Kategoria
+BankDbContext --> "0..*" Produkt
+BankDbContext --> "0..*" Zapotrzebowanie
+BankDbContext --> "0..*" Powiadomienie
+
+Kategoria "1" --> "0..*" Produkt : zawiera
+Kategoria "1" --> "0..*" Zapotrzebowanie : dotyczy
+Zapotrzebowanie "1" *-- "0..*" PozycjaZapotrzebowania : dobrane pozycje
+PozycjaZapotrzebowania "*" --> "1" Produkt : wskazuje
+Zapotrzebowanie "1" --> "0..*" Powiadomienie : generuje
+Zapotrzebowanie ..> StatusRealizacji
+User ..> RoleUzytkownika
+
+@enduml
