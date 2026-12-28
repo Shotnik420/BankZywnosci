@@ -1,3 +1,4 @@
+using BankZywnosci.DTOs;
 using BankZywnosci.Models;
 using MongoDB.Bson;
 
@@ -9,4 +10,5 @@ public interface IPowiadomienieRepository
     Task<Powiadomienie?> PobierzPoIdAsync(ObjectId id);
     Task DodajAsync(Powiadomienie powiadomienie);
     Task ZapiszZmianyAsync();
+    Task UsunAsync(Powiadomienie powiadomienie);
 }

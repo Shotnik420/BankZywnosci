@@ -1,9 +1,10 @@
-using System.Security.Claims;
 using BankZywnosci.DTOs;
 using BankZywnosci.Models;
+using BankZywnosci.Repositories.Interfaces;
 using BankZywnosci.Services.Interfaces;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using System.Security.Claims;
 
 namespace BankZywnosci.Endpoints;
 
@@ -50,5 +51,20 @@ public static class AuthEndpoints
         app.MapGet("/api/uzytkownicy/magazynierzy", async (IAuthService authService) =>
             Results.Ok(await authService.PobierzMagazynierowAsync()))
             .RequireAuthorization(p => p.RequireRole(RoleUzytkownika.Koordynator));
+
+        app.MapGet("/api/powiadomienia/magazynierzy", async (IUserRepository userRepository) =>
+        {
+            var magazynierzy = await userRepository.PobierzPoRoliAsync("Magazynier");
+            var wynik = magazynierzy
+                .Select(u => new
+                {
+                    login = u.Login,
+                    nazwaOrganizacji = u.NazwaOrganizacji
+                })
+                .ToList();
+
+            return Results.Ok(wynik);
+        });
     }
+
 }
