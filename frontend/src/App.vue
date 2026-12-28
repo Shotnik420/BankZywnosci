@@ -1,0 +1,313 @@
+<script setup lang="ts">
+import { onMounted, ref } from 'vue';
+import { api, ApiError } from '@/api/client';
+import {
+  STANY_TEKST,
+  type AkceptacjaZapotrzebowaniaDto,
+  type EdycjaZapotrzebowaniaDto,
+  type KategoriaDto,
+  type LoginDto,
+  type MagazynierDto,
+  type NoweZapotrzebowanieDto,
+  type OdrzucenieZapotrzebowaniaDto,
+  type PowiadomienieDto,
+  type ProduktDto,
+  type PrzyjecieDaruDto,
+  type StanRealizacjiValue,
+  type UserInfoDto,
+  type WynikDoboruDto,
+  type ZapotrzebowanieDto,
+} from '@/types/api';
+
+import LoginView from '@/components/LoginView.vue';
+import PasswordResetModal from '@/components/PasswordResetModal.vue';
+import TopBar from '@/components/TopBar.vue';
+import NotificationsCard from '@/components/NotificationsCard.vue';
+import NewRequestCard from '@/components/NewRequestCard.vue';
+import DonationIntakeCard from '@/components/DonationIntakeCard.vue';
+import RequestsTableCard from '@/components/RequestsTableCard.vue';
+import InventoryCard from '@/components/InventoryCard.vue';
+import AcceptRequestModal from '@/components/AcceptRequestModal.vue';
+import EditRequestModal from '@/components/EditRequestModal.vue';
+import RejectRequestModal from '@/components/RejectRequestModal.vue';
+
+const user = ref<UserInfoDto | null>(null);
+const bladLogowania = ref('');
+const bladAkcji = ref('');
+const komunikat = ref('');
+
+const kategorie = ref<KategoriaDto[]>([]);
+const produkty = ref<ProduktDto[]>([]);
+const zapotrzebowania = ref<ZapotrzebowanieDto[]>([]);
+const magazynierzy = ref<MagazynierDto[]>([]);
+const powiadomienia = ref<PowiadomienieDto[]>([]);
+const podgladDoboru = ref<WynikDoboruDto | null>(null);
+const ostatniPodgladPayload = ref<NoweZapotrzebowanieDto | null>(null);
+
+const modalPrzypomnieniaOtwarty = ref(false);
+const poczatkowyLoginDoResetu = ref('');
+const modalAkceptacji = ref<ZapotrzebowanieDto | null>(null);
+const modalEdycji = ref<ZapotrzebowanieDto | null>(null);
+const modalOdrzucenia = ref<ZapotrzebowanieDto | null>(null);
+
+function opisBledu(err: unknown, fallback: string): string {
+  if (err instanceof ApiError) return err.message;
+  if (err instanceof Error) return err.message;
+  return fallback;
+}
+
+async function pobierzPodgladDoboru(payload: NoweZapotrzebowanieDto) {
+  ostatniPodgladPayload.value = payload;
+  if (!payload.kategoria || payload.ilosc < 1) {
+    podgladDoboru.value = null;
+    return;
+  }
+  try {
+    podgladDoboru.value = await api.podgladDoboru(payload);
+  } catch {
+    podgladDoboru.value = null;
+  }
+}
+
+async function zaladujDane() {
+  bladAkcji.value = '';
+  try {
+    const [kat, prod, zap] = await Promise.all([
+      api.getKategorie(),
+      api.getProdukty(),
+      api.getZapotrzebowania(),
+    ]);
+
+    kategorie.value = kat;
+    produkty.value = prod;
+    zapotrzebowania.value = zap;
+
+    if (user.value?.rola === 'Koordynator') {
+      magazynierzy.value = await api.getMagazynierzy();
+    } else if (user.value?.rola === 'Organizacja') {
+      powiadomienia.value = await api.getPowiadomienia();
+      const target =
+        ostatniPodgladPayload.value ??
+        (kat.length > 0 ? { kategoria: kat[0].nazwa, ilosc: 25 } : null);
+      if (target) {
+        await pobierzPodgladDoboru(target);
+      }
+    }
+  } catch (err) {
+    bladAkcji.value = opisBledu(err, 'Nie udało się załadować danych.');
+  }
+}
+
+async function sprawdzSesje() {
+  const me = await api.getMe();
+  if (me) {
+    user.value = me;
+    await zaladujDane();
+  }
+}
+
+async function zaloguj(payload: LoginDto) {
+  bladLogowania.value = '';
+  komunikat.value = '';
+  try {
+    user.value = await api.login(payload);
+    await zaladujDane();
+  } catch (err) {
+    bladLogowania.value = opisBledu(err, 'Błędny login lub hasło.');
+  }
+}
+
+async function wyloguj() {
+  await api.logout();
+  user.value = null;
+  zapotrzebowania.value = [];
+  powiadomienia.value = [];
+  magazynierzy.value = [];
+  podgladDoboru.value = null;
+  ostatniPodgladPayload.value = null;
+  komunikat.value = '';
+  bladAkcji.value = '';
+}
+
+function otworzPrzypomnienie(initialLogin: string) {
+  poczatkowyLoginDoResetu.value = initialLogin;
+  modalPrzypomnieniaOtwarty.value = true;
+}
+
+async function zlozZapotrzebowanie(payload: NoweZapotrzebowanieDto) {
+  bladAkcji.value = '';
+  try {
+    const utworzone = await api.utworzZapotrzebowanie(payload);
+    komunikat.value = `Zapotrzebowanie złożone! ${utworzone.podsumowanieDoboru || ''}`;
+    await zaladujDane();
+  } catch (err) {
+    bladAkcji.value = opisBledu(err, 'Nie udało się złożyć zapotrzebowania.');
+  }
+}
+
+async function przyjmijDar(payload: PrzyjecieDaruDto, onSuccess: () => void) {
+  bladAkcji.value = '';
+  try {
+    const zapisany = await api.przyjmijDar(payload);
+    komunikat.value = `Przyjęto dar: ${zapisany.nazwa} (kategoria: ${zapisany.kategoria}, aktualny stan partii: ${zapisany.iloscNaStanie} szt.).`;
+    onSuccess();
+    await zaladujDane();
+  } catch (err) {
+    bladAkcji.value = opisBledu(err, 'Nie udało się przyjąć daru na stan.');
+  }
+}
+
+async function zatwierdzAkceptacje(id: string, payload: AkceptacjaZapotrzebowaniaDto) {
+  bladAkcji.value = '';
+  try {
+    await api.akceptujZapotrzebowanie(id, payload);
+    modalAkceptacji.value = null;
+    komunikat.value =
+      'Zapotrzebowanie zaakceptowane! Produkty zostały zdjęte ze stanu (FEFO), przypisano magazyniera i wysłano powiadomienie.';
+    await zaladujDane();
+  } catch (err) {
+    bladAkcji.value = opisBledu(err, 'Błąd podczas akceptacji zapotrzebowania.');
+  }
+}
+
+async function zapiszEdycje(id: string, payload: EdycjaZapotrzebowaniaDto) {
+  bladAkcji.value = '';
+  try {
+    await api.edytujZapotrzebowanie(id, payload);
+    modalEdycji.value = null;
+    komunikat.value =
+      'Zapotrzebowanie zaktualizowane, algorytm FEFO przeliczył dobór i wysłano powiadomienie.';
+    await zaladujDane();
+  } catch (err) {
+    bladAkcji.value = opisBledu(err, 'Błąd podczas edycji zapotrzebowania.');
+  }
+}
+
+async function zatwierdzOdrzucenie(id: string, payload: OdrzucenieZapotrzebowaniaDto) {
+  bladAkcji.value = '';
+  try {
+    await api.odrzucZapotrzebowanie(id, payload);
+    modalOdrzucenia.value = null;
+    komunikat.value = 'Zapotrzebowanie zostało odrzucone. Powiadomienie wysłano do organizacji.';
+    await zaladujDane();
+  } catch (err) {
+    bladAkcji.value = opisBledu(err, 'Błąd podczas odrzucania zapotrzebowania.');
+  }
+}
+
+async function zmienStan(id: string, stanRealizacji: StanRealizacjiValue) {
+  bladAkcji.value = '';
+  try {
+    await api.zmienStanZapotrzebowania(id, { stanRealizacji, komentarz: null });
+    komunikat.value = `Status zaktualizowany na "${STANY_TEKST[stanRealizacji]}". Powiadomienie wysłano do organizacji.`;
+    await zaladujDane();
+  } catch (err) {
+    bladAkcji.value = opisBledu(err, 'Nie udało się zmienić statusu.');
+  }
+}
+
+async function oznaczPrzeczytane(id: string) {
+  try {
+    await api.oznaczPowiadomieniePrzeczytane(id);
+    await zaladujDane();
+  } catch (err) {
+    bladAkcji.value = opisBledu(err, 'Nie udało się zaktualizować powiadomienia.');
+  }
+}
+
+async function oznaczWszystkiePrzeczytane() {
+  try {
+    await api.oznaczWszystkiePowiadomieniaPrzeczytane();
+    await zaladujDane();
+  } catch (err) {
+    bladAkcji.value = opisBledu(err, 'Nie udało się zaktualizować powiadomień.');
+  }
+}
+
+onMounted(sprawdzSesje);
+</script>
+
+<template>
+  <!-- EKRAN LOGOWANIA -->
+  <LoginView
+    v-if="!user"
+    :blad-logowania="bladLogowania"
+    @login="zaloguj"
+    @open-reset="otworzPrzypomnienie"
+  />
+
+  <!-- PANEL PO ZALOGOWANIU -->
+  <div v-else>
+    <TopBar :user="user" @refresh="zaladujDane" @logout="wyloguj" />
+
+    <div v-if="komunikat" class="toast">
+      <span>{{ komunikat }}</span>
+      <button type="button" class="btn-sm btn-outline" @click="komunikat = ''">Zamknij</button>
+    </div>
+
+    <p v-if="bladAkcji" class="error" style="margin-bottom: 14px">{{ bladAkcji }}</p>
+
+    <NotificationsCard
+      v-if="user.rola === 'Organizacja'"
+      :powiadomienia="powiadomienia"
+      @mark-read="oznaczPrzeczytane"
+      @mark-all-read="oznaczWszystkiePrzeczytane"
+    />
+
+    <NewRequestCard
+      v-if="user.rola === 'Organizacja'"
+      :kategorie="kategorie"
+      :podglad-doboru="podgladDoboru"
+      @preview="pobierzPodgladDoboru"
+      @submit="zlozZapotrzebowanie"
+    />
+
+    <DonationIntakeCard
+      v-if="user.rola === 'Magazynier'"
+      :kategorie="kategorie"
+      :produkty="produkty"
+      @submit="przyjmijDar"
+    />
+
+    <RequestsTableCard
+      :rola="user.rola"
+      :zapotrzebowania="zapotrzebowania"
+      @accept="modalAkceptacji = $event"
+      @edit="modalEdycji = $event"
+      @reject="modalOdrzucenia = $event"
+      @change-status="zmienStan"
+    />
+
+    <InventoryCard
+      v-if="user.rola === 'Koordynator' || user.rola === 'Magazynier'"
+      :produkty="produkty"
+    />
+  </div>
+
+  <!-- MODALE -->
+  <PasswordResetModal
+    :open="modalPrzypomnieniaOtwarty"
+    :initial-login="poczatkowyLoginDoResetu"
+    @close="modalPrzypomnieniaOtwarty = false"
+  />
+
+  <AcceptRequestModal
+    :zapotrzebowanie="modalAkceptacji"
+    :magazynierzy="magazynierzy"
+    @close="modalAkceptacji = null"
+    @confirm="zatwierdzAkceptacje"
+  />
+
+  <EditRequestModal
+    :zapotrzebowanie="modalEdycji"
+    :kategorie="kategorie"
+    @close="modalEdycji = null"
+    @save="zapiszEdycje"
+  />
+
+  <RejectRequestModal
+    :zapotrzebowanie="modalOdrzucenia"
+    @close="modalOdrzucenia = null"
+    @confirm="zatwierdzOdrzucenie"
+  />
+</template>
