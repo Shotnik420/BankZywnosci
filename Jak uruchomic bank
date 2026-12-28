@@ -1,8 +1,18 @@
-1. Wpisz tutaj w cmd docker compose up -d (wlaczasz bazke danych) 
-2. Wlacz apke komendą dotnet run
-3. zobacz co w konsoli jest powinieneś zobaczyć taki stek
-info: Microsoft.Hosting.Lifetime[14]
-      Now listening on: http://localhost:5025
-info: Microsoft.Hosting.Lifetime[0]
+1. Wpisz tutaj w terminalu:
+   docker compose up -d
+   (włączasz bazę danych MongoDB)
 
-Wejdź w przeeglądarce na http://localhost:5025
+2. Włącz backend ASP.NET komendą:
+   dotnet run
+   Backend wystartuje pod adresem http://localhost:5025
+
+3. Frontend (Vue 3 + TypeScript + Vite w katalogu frontend/):
+   - Instalacja zależności (jednorazowo):
+     cd frontend && npm install
+
+   - Tryb deweloperski (hot reload + proxy /api -> http://localhost:5025):
+     cd frontend && npm run dev
+     Wejdź w przeglądarce na http://localhost:5173
+
+   - Build produkcyjny do wwwroot/ (serwowany bezpośrednio przez dotnet run na http://localhost:5025):
+     cd frontend && npm run build
