@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using BankZywnosci.Models;
 using BankZywnosci.Services;
 using BankZywnosci.Services.Interfaces;
 
@@ -15,15 +16,15 @@ public static class PowiadomieniaEndpoints
             return Results.Ok(lista);
         }).RequireAuthorization();
 
-        app.MapPatch("/api/powiadomienia/{id}/przeczytaj", async (
+        static async Task<IResult> UsunPowiadomienieAsync(
             string id,
             IPowiadomienieService service,
-            ClaimsPrincipal user) =>
+            ClaimsPrincipal user)
         {
             var nazwaOrg = user.FindFirstValue("NazwaOrganizacji") ?? string.Empty;
             var wynik = await service.OznaczJakoPrzeczytaneAsync(id, nazwaOrg);
 
-            if (wynik.Success) return Results.Ok();
+            if (wynik.Success) return Results.NoContent();
 
             return wynik.ErrorType switch
             {
@@ -32,15 +33,27 @@ public static class PowiadomieniaEndpoints
                 ServiceErrorType.Forbidden => Results.StatusCode(StatusCodes.Status403Forbidden),
                 _ => Results.Problem(wynik.ErrorMessage)
             };
-        }).RequireAuthorization();
+        }
 
-        app.MapPatch("/api/powiadomienia/przeczytaj-wszystkie", async (
+        app.MapDelete("/api/powiadomienia/{id}", UsunPowiadomienieAsync)
+            .RequireAuthorization(p => p.RequireRole(RoleUzytkownika.Organizacja));
+
+        app.MapPatch("/api/powiadomienia/{id}/przeczytaj", UsunPowiadomienieAsync)
+            .RequireAuthorization(p => p.RequireRole(RoleUzytkownika.Organizacja));
+
+        static async Task<IResult> UsunWszystkiePowiadomieniaAsync(
             IPowiadomienieService service,
-            ClaimsPrincipal user) =>
+            ClaimsPrincipal user)
         {
             var nazwaOrg = user.FindFirstValue("NazwaOrganizacji") ?? string.Empty;
             await service.OznaczWszystkieJakoPrzeczytaneAsync(nazwaOrg);
-            return Results.Ok();
-        }).RequireAuthorization();
+            return Results.NoContent();
+        }
+
+        app.MapDelete("/api/powiadomienia", UsunWszystkiePowiadomieniaAsync)
+            .RequireAuthorization(p => p.RequireRole(RoleUzytkownika.Organizacja));
+
+        app.MapPatch("/api/powiadomienia/przeczytaj-wszystkie", UsunWszystkiePowiadomieniaAsync)
+            .RequireAuthorization(p => p.RequireRole(RoleUzytkownika.Organizacja));
     }
 }
