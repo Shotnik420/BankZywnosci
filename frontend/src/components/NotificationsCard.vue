@@ -31,7 +31,7 @@ const nieprzeczytaneLiczba = computed(
         </span>
       </h2>
       <button
-        v-if="nieprzeczytaneLiczba > 0"
+        v-if="powiadomienia.length > 0"
         type="button"
         class="btn-sm btn-outline"
         @click="emit('markAllRead')"
@@ -55,7 +55,6 @@ const nieprzeczytaneLiczba = computed(
         <div style="margin-top: 6px">{{ n.tresc }}</div>
       </div>
       <button
-        v-if="!n.przeczytane"
         type="button"
         class="btn-sm btn-info"
         @click="emit('markRead', n.id)"

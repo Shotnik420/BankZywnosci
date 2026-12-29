@@ -70,28 +70,18 @@ public class PowiadomienieService(
         if (powiadomienie is null)
             return ServiceResult.Fail(ServiceErrorType.NotFound, "Nie znaleziono powiadomienia.");
 
-        if (powiadomienie.OdbiorcaOrganizacja != nazwaOrganizacji)
+        if (string.IsNullOrWhiteSpace(nazwaOrganizacji) || powiadomienie.OdbiorcaOrganizacja != nazwaOrganizacji)
             return ServiceResult.Fail(ServiceErrorType.Forbidden, "Brak dostępu do tego powiadomienia.");
 
-        powiadomienie.Przeczytane = true;
-        await powiadomienieRepository.ZapiszZmianyAsync();
+        await powiadomienieRepository.UsunAsync(powiadomienie);
         return ServiceResult.Ok();
     }
 
     public async Task OznaczWszystkieJakoPrzeczytaneAsync(string nazwaOrganizacji)
     {
-        var lista = await powiadomienieRepository.PobierzDlaOrganizacjiAsync(nazwaOrganizacji);
-        var zmieniono = false;
-        foreach (var p in lista.Where(x => !x.Przeczytane))
-        {
-            p.Przeczytane = true;
-            zmieniono = true;
-        }
+        if (string.IsNullOrWhiteSpace(nazwaOrganizacji)) return;
 
-        if (zmieniono)
-        {
-            await powiadomienieRepository.ZapiszZmianyAsync();
-        }
+        await powiadomienieRepository.UsunWszystkieDlaOrganizacjiAsync(nazwaOrganizacji);
     }
 
     public async Task<List<ProduktAlertDto>> PobierzAlertyWaznosciDlaKoordynatoraAsync(int dniWyprzedzenia = 7)

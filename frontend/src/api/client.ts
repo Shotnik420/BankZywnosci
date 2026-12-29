@@ -171,10 +171,18 @@ export const api = {
   },
 
   oznaczPowiadomieniePrzeczytane(id: string): Promise<void> {
-    return requestVoid(`/api/powiadomienia/${id}/przeczytaj`, { method: 'PATCH' });
+    return requestVoid(
+      `/api/powiadomienia/${id}`,
+      { method: 'DELETE' },
+      'Nie udało się usunąć powiadomienia.',
+    );
   },
 
   oznaczWszystkiePowiadomieniaPrzeczytane(): Promise<void> {
-    return requestVoid('/api/powiadomienia/przeczytaj-wszystkie', { method: 'PATCH' });
+    return requestVoid(
+      '/api/powiadomienia',
+      { method: 'DELETE' },
+      'Nie udało się usunąć powiadomień.',
+    );
   },
 };

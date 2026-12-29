@@ -23,6 +23,24 @@ public class PowiadomienieRepository(BankDbContext db) : IPowiadomienieRepositor
         await db.SaveChangesAsync();
     }
 
+    public async Task UsunAsync(Powiadomienie powiadomienie)
+    {
+        db.Powiadomienia.Remove(powiadomienie);
+        await db.SaveChangesAsync();
+    }
+
+    public async Task UsunWszystkieDlaOrganizacjiAsync(string nazwaOrganizacji)
+    {
+        var lista = await db.Powiadomienia
+            .Where(p => p.OdbiorcaOrganizacja == nazwaOrganizacji)
+            .ToListAsync();
+
+        if (lista.Count == 0) return;
+
+        db.Powiadomienia.RemoveRange(lista);
+        await db.SaveChangesAsync();
+    }
+
     public Task ZapiszZmianyAsync() =>
         db.SaveChangesAsync();
     public async Task UsunAsync(Powiadomienie powiadomienie)
