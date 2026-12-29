@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using BankZywnosci.DTOs;
 using BankZywnosci.Models;
+using BankZywnosci.Services;
 using BankZywnosci.Services.Interfaces;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -50,5 +51,49 @@ public static class AuthEndpoints
         app.MapGet("/api/uzytkownicy/magazynierzy", async (IAuthService authService) =>
             Results.Ok(await authService.PobierzMagazynierowAsync()))
             .RequireAuthorization(p => p.RequireRole(RoleUzytkownika.Koordynator));
+
+        app.MapGet("/api/uzytkownicy", async (IAuthService authService) =>
+            Results.Ok(await authService.PobierzKontaAsync()))
+            .RequireAuthorization(p => p.RequireRole(RoleUzytkownika.Koordynator));
+
+        app.MapPut("/api/uzytkownicy/{login}", async (
+            string login,
+            EdycjaKontaDto dto,
+            IAuthService authService,
+            HttpContext http) =>
+        {
+            var wynik = await authService.EdytujKontoAsync(login, dto);
+            if (!wynik.Success)
+            {
+                return MapujBlad(wynik.ErrorType, wynik.ErrorMessage);
+            }
+
+            var konto = wynik.Value!;
+            if (string.Equals(http.User.Identity?.Name, login, StringComparison.Ordinal))
+            {
+                var claims = new List<Claim>
+                {
+                    new(ClaimTypes.Name, konto.Login),
+                    new(ClaimTypes.Role, konto.Rola),
+                    new("NazwaOrganizacji", konto.NazwaOrganizacji)
+                };
+                var identity = new ClaimsIdentity(
+                    claims,
+                    CookieAuthenticationDefaults.AuthenticationScheme);
+                await http.SignInAsync(
+                    CookieAuthenticationDefaults.AuthenticationScheme,
+                    new ClaimsPrincipal(identity));
+            }
+
+            return Results.Ok(konto);
+        }).RequireAuthorization(p => p.RequireRole(RoleUzytkownika.Koordynator));
     }
+
+    private static IResult MapujBlad(ServiceErrorType errorType, string? message) => errorType switch
+    {
+        ServiceErrorType.BadRequest => Results.BadRequest(new { error = message }),
+        ServiceErrorType.NotFound => Results.NotFound(new { error = message }),
+        ServiceErrorType.Forbidden => Results.StatusCode(StatusCodes.Status403Forbidden),
+        _ => Results.Problem(message)
+    };
 }

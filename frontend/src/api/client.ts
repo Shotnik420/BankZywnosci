@@ -1,7 +1,9 @@
 import type {
   AkceptacjaZapotrzebowaniaDto,
+  EdycjaKontaDto,
   EdycjaZapotrzebowaniaDto,
   KategoriaDto,
+  KontoUzytkownikaDto,
   LoginDto,
   MagazynierDto,
   NoweZapotrzebowanieDto,
@@ -116,6 +118,18 @@ export const api = {
 
   getMagazynierzy(): Promise<MagazynierDto[]> {
     return requestJson<MagazynierDto[]>('/api/uzytkownicy/magazynierzy');
+  },
+
+  getKonta(): Promise<KontoUzytkownikaDto[]> {
+    return requestJson<KontoUzytkownikaDto[]>('/api/uzytkownicy');
+  },
+
+  edytujKonto(login: string, dto: EdycjaKontaDto): Promise<KontoUzytkownikaDto> {
+    return requestJson<KontoUzytkownikaDto>(
+      `/api/uzytkownicy/${encodeURIComponent(login)}`,
+      { method: 'PUT', body: JSON.stringify(dto) },
+      'Nie udało się zapisać konta.',
+    );
   },
 
   getPowiadomienia(): Promise<PowiadomienieDto[]> {
