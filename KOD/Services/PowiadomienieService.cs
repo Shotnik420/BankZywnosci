@@ -102,6 +102,7 @@ public class PowiadomienieService(IPowiadomienieRepository powiadomienieReposito
         StatusRealizacji.DoOdbioru => "Do odbioru",
         StatusRealizacji.Odrzucone => "Odrzucone",
         StatusRealizacji.Zrealizowane => "Zrealizowane",
+        StatusRealizacji.Anulowane => "Anulowane",
         _ => "Nieznany"
     };
 }

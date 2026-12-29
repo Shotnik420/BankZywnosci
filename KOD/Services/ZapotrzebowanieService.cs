@@ -249,4 +249,39 @@ public class ZapotrzebowanieService(
             z.DataUtworzenia,
             z.DataAktualizacji);
     }
+    public async Task<ServiceResult<ZapotrzebowanieDto>> AnulujAsync(
+    string id,
+    AnulowanieZapotrzebowaniaDto? dto,
+    string login,
+    string nazwaOrganizacji)
+    {
+    if (!ObjectId.TryParse(id, out var objectId))
+        return ServiceResult<ZapotrzebowanieDto>.Fail(ServiceErrorType.BadRequest, "Nieprawidłowy identyfikator zapotrzebowania.");
+
+    var zap = await zapotrzebowanieRepository.PobierzPoIdAsync(objectId);
+    if (zap is null)
+        return ServiceResult<ZapotrzebowanieDto>.Fail(ServiceErrorType.NotFound, "Nie znaleziono zapotrzebowania.");
+
+    var nalezyDoOrganizacji =
+        (!string.IsNullOrWhiteSpace(zap.OdbiorcaLogin) && zap.OdbiorcaLogin == login) ||
+        (!string.IsNullOrWhiteSpace(nazwaOrganizacji) && zap.Odbiorca == nazwaOrganizacji);
+
+    if (!nalezyDoOrganizacji)
+        return ServiceResult<ZapotrzebowanieDto>.Fail(ServiceErrorType.Forbidden, "Możesz anulować tylko zapotrzebowanie swojej organizacji.");
+
+    if (zap.StanRealizacji != (int)StatusRealizacji.Zlozone)
+        return ServiceResult<ZapotrzebowanieDto>.Fail(ServiceErrorType.BadRequest, "Anulować można tylko zapotrzebowanie w stanie 'Złożone'.");
+
+    zap.StanRealizacji = (int)StatusRealizacji.Anulowane;
+    zap.KomentarzKoordynatora = string.IsNullOrWhiteSpace(dto?.Powod)
+        ? "Anulowano przez organizację."
+        : $"Anulowano przez organizację: {dto.Powod.Trim()}";
+    zap.DataAktualizacji = DateTime.UtcNow;
+
+    await zapotrzebowanieRepository.ZapiszZmianyAsync();
+
+    await powiadomienieService.WyslijPowiadomienieOZmianieStatusuAsync(zap, zap.KomentarzKoordynatora);
+
+    return ServiceResult<ZapotrzebowanieDto>.Ok(MapujDoDto(zap));
+    }
 }

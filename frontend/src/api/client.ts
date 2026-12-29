@@ -16,6 +16,10 @@ import type {
   ZmianaStanuDto,
 } from '@/types/api';
 
+export interface AnulowanieZapotrzebowaniaDto {
+  powod?: string | null;
+}
+
 export class ApiError extends Error {
   status: number;
 
@@ -176,5 +180,12 @@ export const api = {
 
   oznaczWszystkiePowiadomieniaPrzeczytane(): Promise<void> {
     return requestVoid('/api/powiadomienia/przeczytaj-wszystkie', { method: 'PATCH' });
+  },
+  anulujZapotrzebowanie(id: string, dto: AnulowanieZapotrzebowaniaDto): Promise<ZapotrzebowanieDto> {
+    return requestJson<ZapotrzebowanieDto>(
+      `/api/zapotrzebowania/${id}/anuluj`,
+      { method: 'POST', body: JSON.stringify(dto) },
+      'Błąd podczas anulowania zapotrzebowania.',
+    );
   },
 };

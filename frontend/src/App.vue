@@ -145,6 +145,20 @@ async function zlozZapotrzebowanie(payload: NoweZapotrzebowanieDto) {
   }
 }
 
+async function anulujZapotrzebowanie(item: ZapotrzebowanieDto) {
+  bladAkcji.value = '';
+  const powod = window.prompt('Opcjonalny powód anulowania zapotrzebowania:');
+  if (powod === null) return; // kliknięto Anuluj w okienku
+
+  try {
+    await api.anulujZapotrzebowanie(item.id, { powod: powod.trim() || null });
+    komunikat.value = 'Zapotrzebowanie zostało anulowane.';
+    await zaladujDane();
+  } catch (err) {
+    bladAkcji.value = opisBledu(err, 'Błąd podczas anulowania zapotrzebowania.');
+  }
+}
+
 async function przyjmijDar(payload: PrzyjecieDaruDto, onSuccess: () => void) {
   bladAkcji.value = '';
   try {
@@ -275,6 +289,7 @@ onMounted(sprawdzSesje);
       @accept="modalAkceptacji = $event"
       @edit="modalEdycji = $event"
       @reject="modalOdrzucenia = $event"
+      @cancel="anulujZapotrzebowanie"
       @change-status="zmienStan"
     />
 
