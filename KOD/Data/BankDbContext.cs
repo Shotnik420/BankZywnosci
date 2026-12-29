@@ -16,6 +16,7 @@ public class BankDbContext : DbContext
     public DbSet<Zapotrzebowanie> Zapotrzebowania => Set<Zapotrzebowanie>();
     public DbSet<User> Uzytkownicy => Set<User>();
     public DbSet<Powiadomienie> Powiadomienia => Set<Powiadomienie>();
+    public DbSet<PasswordResetToken> TokenyResetuHasla => Set<PasswordResetToken>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -29,5 +30,6 @@ public class BankDbContext : DbContext
         });
         modelBuilder.Entity<User>().ToCollection("usery");
         modelBuilder.Entity<Powiadomienie>().ToCollection("powiadomienia");
+        modelBuilder.Entity<PasswordResetToken>().ToCollection("tokeny_resetu_hasla");
     }
 }

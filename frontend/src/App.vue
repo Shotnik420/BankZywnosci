@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { api, ApiError } from '@/api/client';
 import {
   STANY_TEKST,
@@ -15,18 +15,21 @@ import {
   type PrzyjecieDaruDto,
   type StanRealizacjiValue,
   type UserInfoDto,
+  type WniosekRejestracjiDto,
   type WynikDoboruDto,
   type ZapotrzebowanieDto,
 } from '@/types/api';
 
 import LoginView from '@/components/LoginView.vue';
 import PasswordResetModal from '@/components/PasswordResetModal.vue';
+import CreateAccountModal from '@/components/CreateAccountModal.vue';
 import TopBar from '@/components/TopBar.vue';
 import NotificationsCard from '@/components/NotificationsCard.vue';
 import NewRequestCard from '@/components/NewRequestCard.vue';
 import DonationIntakeCard from '@/components/DonationIntakeCard.vue';
 import RequestsTableCard from '@/components/RequestsTableCard.vue';
 import InventoryCard from '@/components/InventoryCard.vue';
+import RegistrationRequestsCard from '@/components/RegistrationRequestsCard.vue';
 import AcceptRequestModal from '@/components/AcceptRequestModal.vue';
 import EditRequestModal from '@/components/EditRequestModal.vue';
 import RejectRequestModal from '@/components/RejectRequestModal.vue';
@@ -40,11 +43,17 @@ const kategorie = ref<KategoriaDto[]>([]);
 const produkty = ref<ProduktDto[]>([]);
 const zapotrzebowania = ref<ZapotrzebowanieDto[]>([]);
 const magazynierzy = ref<MagazynierDto[]>([]);
+const wnioskiRejestracji = ref<WniosekRejestracjiDto[]>([]);
+const zakladkaKoordynatora = ref<'zapotrzebowania' | 'wnioski'>('zapotrzebowania');
 const powiadomienia = ref<PowiadomienieDto[]>([]);
+const liczbaOczekujacychWnioskow = computed(
+  () => wnioskiRejestracji.value.filter((w) => w.statusKonta === 'Oczekujace').length,
+);
 const podgladDoboru = ref<WynikDoboruDto | null>(null);
 const ostatniPodgladPayload = ref<NoweZapotrzebowanieDto | null>(null);
 
 const modalPrzypomnieniaOtwarty = ref(false);
+const modalRejestracjiOtwarty = ref(false);
 const poczatkowyLoginDoResetu = ref('');
 const modalAkceptacji = ref<ZapotrzebowanieDto | null>(null);
 const modalEdycji = ref<ZapotrzebowanieDto | null>(null);
@@ -83,7 +92,12 @@ async function zaladujDane() {
     zapotrzebowania.value = zap;
 
     if (user.value?.rola === 'Koordynator') {
-      magazynierzy.value = await api.getMagazynierzy();
+      const [mag, wnioski] = await Promise.all([
+        api.getMagazynierzy(),
+        api.getWnioskiRejestracji(),
+      ]);
+      magazynierzy.value = mag;
+      wnioskiRejestracji.value = wnioski;
     } else if (user.value?.rola === 'Organizacja') {
       powiadomienia.value = await api.getPowiadomienia();
       const target =
@@ -123,6 +137,8 @@ async function wyloguj() {
   zapotrzebowania.value = [];
   powiadomienia.value = [];
   magazynierzy.value = [];
+  wnioskiRejestracji.value = [];
+  zakladkaKoordynatora.value = 'zapotrzebowania';
   podgladDoboru.value = null;
   ostatniPodgladPayload.value = null;
   komunikat.value = '';
@@ -224,6 +240,28 @@ async function oznaczWszystkiePrzeczytane() {
   }
 }
 
+async function akceptujWniosek(login: string) {
+  bladAkcji.value = '';
+  try {
+    await api.akceptujWniosekRejestracji(login);
+    komunikat.value = `Konto organizacji "${login}" zostało zaakceptowane. Organizacja może się teraz zalogować.`;
+    await zaladujDane();
+  } catch (err) {
+    bladAkcji.value = opisBledu(err, 'Nie udało się zaakceptować wniosku rejestracyjnego.');
+  }
+}
+
+async function odrzucWniosek(login: string, powod: string | null) {
+  bladAkcji.value = '';
+  try {
+    await api.odrzucWniosekRejestracji(login, { powod });
+    komunikat.value = `Wniosek rejestracyjny dla "${login}" został odrzucony.`;
+    await zaladujDane();
+  } catch (err) {
+    bladAkcji.value = opisBledu(err, 'Nie udało się odrzucić wniosku rejestracyjnego.');
+  }
+}
+
 onMounted(sprawdzSesje);
 </script>
 
@@ -234,6 +272,7 @@ onMounted(sprawdzSesje);
     :blad-logowania="bladLogowania"
     @login="zaloguj"
     @open-reset="otworzPrzypomnienie"
+    @open-register="modalRejestracjiOtwarty = true"
   />
 
   <!-- PANEL PO ZALOGOWANIU -->
@@ -247,41 +286,70 @@ onMounted(sprawdzSesje);
 
     <p v-if="bladAkcji" class="error" style="margin-bottom: 14px">{{ bladAkcji }}</p>
 
-    <NotificationsCard
-      v-if="user.rola === 'Organizacja'"
-      :powiadomienia="powiadomienia"
-      @mark-read="oznaczPrzeczytane"
-      @mark-all-read="oznaczWszystkiePrzeczytane"
+    <div v-if="user.rola === 'Koordynator'" class="tabs-bar">
+      <button
+        type="button"
+        :class="['tab-btn', { active: zakladkaKoordynatora === 'zapotrzebowania' }]"
+        @click="zakladkaKoordynatora = 'zapotrzebowania'"
+      >
+        Zapotrzebowania i magazyn
+      </button>
+      <button
+        type="button"
+        :class="['tab-btn', { active: zakladkaKoordynatora === 'wnioski' }]"
+        @click="zakladkaKoordynatora = 'wnioski'"
+      >
+        Wnioski o konto
+        <span v-if="liczbaOczekujacychWnioskow > 0" class="tab-count">
+          {{ liczbaOczekujacychWnioskow }}
+        </span>
+      </button>
+    </div>
+
+    <RegistrationRequestsCard
+      v-if="user.rola === 'Koordynator' && zakladkaKoordynatora === 'wnioski'"
+      :wnioski="wnioskiRejestracji"
+      @accept="akceptujWniosek"
+      @reject="odrzucWniosek"
     />
 
-    <NewRequestCard
-      v-if="user.rola === 'Organizacja'"
-      :kategorie="kategorie"
-      :podglad-doboru="podgladDoboru"
-      @preview="pobierzPodgladDoboru"
-      @submit="zlozZapotrzebowanie"
-    />
+    <template v-else>
+      <NotificationsCard
+        v-if="user.rola === 'Organizacja'"
+        :powiadomienia="powiadomienia"
+        @mark-read="oznaczPrzeczytane"
+        @mark-all-read="oznaczWszystkiePrzeczytane"
+      />
 
-    <DonationIntakeCard
-      v-if="user.rola === 'Magazynier'"
-      :kategorie="kategorie"
-      :produkty="produkty"
-      @submit="przyjmijDar"
-    />
+      <NewRequestCard
+        v-if="user.rola === 'Organizacja'"
+        :kategorie="kategorie"
+        :podglad-doboru="podgladDoboru"
+        @preview="pobierzPodgladDoboru"
+        @submit="zlozZapotrzebowanie"
+      />
 
-    <RequestsTableCard
-      :rola="user.rola"
-      :zapotrzebowania="zapotrzebowania"
-      @accept="modalAkceptacji = $event"
-      @edit="modalEdycji = $event"
-      @reject="modalOdrzucenia = $event"
-      @change-status="zmienStan"
-    />
+      <DonationIntakeCard
+        v-if="user.rola === 'Magazynier'"
+        :kategorie="kategorie"
+        :produkty="produkty"
+        @submit="przyjmijDar"
+      />
 
-    <InventoryCard
-      v-if="user.rola === 'Koordynator' || user.rola === 'Magazynier'"
-      :produkty="produkty"
-    />
+      <RequestsTableCard
+        :rola="user.rola"
+        :zapotrzebowania="zapotrzebowania"
+        @accept="modalAkceptacji = $event"
+        @edit="modalEdycji = $event"
+        @reject="modalOdrzucenia = $event"
+        @change-status="zmienStan"
+      />
+
+      <InventoryCard
+        v-if="user.rola === 'Koordynator' || user.rola === 'Magazynier'"
+        :produkty="produkty"
+      />
+    </template>
   </div>
 
   <!-- MODALE -->
@@ -289,6 +357,11 @@ onMounted(sprawdzSesje);
     :open="modalPrzypomnieniaOtwarty"
     :initial-login="poczatkowyLoginDoResetu"
     @close="modalPrzypomnieniaOtwarty = false"
+  />
+
+  <CreateAccountModal
+    :open="modalRejestracjiOtwarty"
+    @close="modalRejestracjiOtwarty = false"
   />
 
   <AcceptRequestModal

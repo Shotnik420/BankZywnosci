@@ -9,6 +9,7 @@ defineProps<{
 const emit = defineEmits<{
   login: [payload: LoginDto];
   openReset: [initialLogin: string];
+  openRegister: [];
 }>();
 
 const login = ref('');
@@ -52,6 +53,13 @@ function submit() {
         @click="emit('openReset', login)"
       >
         Przypomnij hasło
+      </button>
+      <button
+        type="button"
+        class="btn-outline"
+        @click="emit('openRegister')"
+      >
+        Formularz utworzenia konta
       </button>
       <p v-if="bladLogowania" class="error">{{ bladLogowania }}</p>
     </form>

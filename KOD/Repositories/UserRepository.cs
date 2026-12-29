@@ -10,6 +10,18 @@ public class UserRepository(BankDbContext db) : IUserRepository
     public Task<User?> PobierzPoLoginieAsync(string login) =>
         db.Uzytkownicy.FirstOrDefaultAsync(u => u.Login == login);
 
+    public Task<User?> PobierzPoEmailuAsync(string email) =>
+        db.Uzytkownicy.FirstOrDefaultAsync(u => u.Email == email);
+
     public Task<List<User>> PobierzPoRoliAsync(string rola) =>
         db.Uzytkownicy.Where(u => u.Rola == rola).ToListAsync();
+
+    public async Task DodajAsync(User user)
+    {
+        db.Uzytkownicy.Add(user);
+        await db.SaveChangesAsync();
+    }
+
+    public Task ZapiszZmianyAsync() =>
+        db.SaveChangesAsync();
 }

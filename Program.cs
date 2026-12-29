@@ -20,6 +20,7 @@ builder.Services.AddDbContext<BankDbContext>(options =>
 builder.Services.AddScoped<IKategoriaRepository, KategoriaRepository>();
 builder.Services.AddScoped<IProduktRepository, ProduktRepository>();
 builder.Services.AddScoped<IUserRepository, UserRepository>();
+builder.Services.AddScoped<IPasswordResetTokenRepository, PasswordResetTokenRepository>();
 builder.Services.AddScoped<IZapotrzebowanieRepository, ZapotrzebowanieRepository>();
 builder.Services.AddScoped<IPowiadomienieRepository, PowiadomienieRepository>();
 
