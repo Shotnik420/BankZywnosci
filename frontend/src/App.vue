@@ -19,6 +19,7 @@ import {
   type ZapotrzebowanieDto,
 } from '@/types/api';
 
+import UtylizacjeCard from '@/components/UtylizacjeCard.vue';
 import LoginView from '@/components/LoginView.vue';
 import PasswordResetModal from '@/components/PasswordResetModal.vue';
 import TopBar from '@/components/TopBar.vue';
@@ -285,6 +286,8 @@ onMounted(sprawdzSesje);
       @reject="modalOdrzucenia = $event"
       @change-status="zmienStan"
     />
+
+    <UtylizacjeCard v-if="user.rola === 'Magazynier'" @utylizacja-wykonana="zaladujDane" />
 
     <InventoryCard
       v-if="user.rola === 'Koordynator' || user.rola === 'Magazynier'"
