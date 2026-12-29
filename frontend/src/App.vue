@@ -44,6 +44,7 @@ const produkty = ref<ProduktDto[]>([]);
 const zapotrzebowania = ref<ZapotrzebowanieDto[]>([]);
 const magazynierzy = ref<MagazynierDto[]>([]);
 const konta = ref<KontoUzytkownikaDto[]>([]);
+const wybraneKontoLogin = ref('');
 const powiadomienia = ref<PowiadomienieDto[]>([]);
 const podgladDoboru = ref<WynikDoboruDto | null>(null);
 const ostatniPodgladPayload = ref<NoweZapotrzebowanieDto | null>(null);
@@ -209,6 +210,7 @@ async function zapiszKonto(login: string, payload: EdycjaKontaDto) {
   bladAkcji.value = '';
   try {
     const zapisaneKonto = await api.edytujKonto(login, payload);
+    wybraneKontoLogin.value = zapisaneKonto.login;
     if (user.value?.login === login) {
       user.value = {
         login: zapisaneKonto.login,
@@ -220,6 +222,29 @@ async function zapiszKonto(login: string, payload: EdycjaKontaDto) {
     await zaladujDane();
   } catch (err) {
     bladAkcji.value = opisBledu(err, 'Nie udało się zapisać konta.');
+  }
+}
+
+async function dodajKontoOrganizacji() {
+  bladAkcji.value = '';
+  try {
+    const konto = await api.utworzKontoOrganizacji();
+    wybraneKontoLogin.value = konto.login;
+    komunikat.value = `Dodano konto organizacji „${konto.login}”.`;
+    await zaladujDane();
+  } catch (err) {
+    bladAkcji.value = opisBledu(err, 'Nie udało się utworzyć konta organizacji.');
+  }
+}
+
+async function usunKonto(login: string) {
+  bladAkcji.value = '';
+  try {
+    await api.usunKonto(login);
+    komunikat.value = `Usunięto konto „${login}”. Historia zapotrzebowań pozostała w systemie.`;
+    await zaladujDane();
+  } catch (err) {
+    bladAkcji.value = opisBledu(err, 'Nie udało się usunąć konta.');
   }
 }
 
@@ -314,7 +339,10 @@ onMounted(sprawdzSesje);
     <AccountsManagementCard
       v-if="user.rola === 'Koordynator'"
       :konta="konta"
+      v-model:selected-login="wybraneKontoLogin"
       @save="zapiszKonto"
+      @create-organization="dodajKontoOrganizacji"
+      @delete="usunKonto"
     />
   </div>
 

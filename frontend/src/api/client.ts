@@ -132,6 +132,22 @@ export const api = {
     );
   },
 
+  utworzKontoOrganizacji(): Promise<KontoUzytkownikaDto> {
+    return requestJson<KontoUzytkownikaDto>(
+      '/api/uzytkownicy/nowe-konto-organizacji',
+      { method: 'POST' },
+      'Nie udało się utworzyć konta organizacji.',
+    );
+  },
+
+  usunKonto(login: string): Promise<void> {
+    return requestVoid(
+      `/api/uzytkownicy/${encodeURIComponent(login)}`,
+      { method: 'DELETE' },
+      'Nie udało się usunąć konta.',
+    );
+  },
+
   getPowiadomienia(): Promise<PowiadomienieDto[]> {
     return requestJson<PowiadomienieDto[]>('/api/powiadomienia');
   },

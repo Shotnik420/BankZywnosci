@@ -56,6 +56,14 @@ public static class AuthEndpoints
             Results.Ok(await authService.PobierzKontaAsync()))
             .RequireAuthorization(p => p.RequireRole(RoleUzytkownika.Koordynator));
 
+        app.MapPost("/api/uzytkownicy/nowe-konto-organizacji", async (IAuthService authService) =>
+        {
+            var wynik = await authService.UtworzKontoOrganizacjiAsync();
+            return wynik.Success
+                ? Results.Ok(wynik.Value)
+                : MapujBlad(wynik.ErrorType, wynik.ErrorMessage);
+        }).RequireAuthorization(p => p.RequireRole(RoleUzytkownika.Koordynator));
+
         app.MapPut("/api/uzytkownicy/{login}", async (
             string login,
             EdycjaKontaDto dto,
@@ -86,6 +94,19 @@ public static class AuthEndpoints
             }
 
             return Results.Ok(konto);
+        }).RequireAuthorization(p => p.RequireRole(RoleUzytkownika.Koordynator));
+
+        app.MapDelete("/api/uzytkownicy/{login}", async (
+            string login,
+            IAuthService authService,
+            ClaimsPrincipal user) =>
+        {
+            var wynik = await authService.UsunKontoAsync(
+                login,
+                user.Identity?.Name ?? string.Empty);
+            return wynik.Success
+                ? Results.NoContent()
+                : MapujBlad(wynik.ErrorType, wynik.ErrorMessage);
         }).RequireAuthorization(p => p.RequireRole(RoleUzytkownika.Koordynator));
     }
 

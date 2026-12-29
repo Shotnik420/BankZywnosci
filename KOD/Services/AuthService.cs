@@ -82,6 +82,19 @@ public class AuthService(IUserRepository userRepository) : IAuthService
                 "Nie znaleziono konta.");
         }
 
+        if (konto.Rola == RoleUzytkownika.Koordynator &&
+            dto.Rola != RoleUzytkownika.Koordynator)
+        {
+            var liczbaKoordynatorow = (await userRepository.PobierzWszystkichAsync())
+                .Count(user => user.Rola == RoleUzytkownika.Koordynator);
+            if (liczbaKoordynatorow <= 1)
+            {
+                return ServiceResult<KontoUzytkownikaDto>.Fail(
+                    ServiceErrorType.BadRequest,
+                    "Nie można zmienić roli ostatniego konta koordynatora.");
+            }
+        }
+
         if (nowyLogin != konto.Login &&
             await userRepository.PobierzPoLoginieAsync(nowyLogin) is not null)
         {
@@ -101,6 +114,64 @@ public class AuthService(IUserRepository userRepository) : IAuthService
 
         await userRepository.ZapiszZmianyAsync();
         return ServiceResult<KontoUzytkownikaDto>.Ok(MapujKonto(konto));
+    }
+
+    public async Task<ServiceResult<KontoUzytkownikaDto>> UtworzKontoOrganizacjiAsync()
+    {
+        const string login = "test";
+        if (await userRepository.PobierzPoLoginieAsync(login) is not null)
+        {
+            return ServiceResult<KontoUzytkownikaDto>.Fail(
+                ServiceErrorType.BadRequest,
+                "Konto z loginem „test” już istnieje. Nie zostało zmienione.");
+        }
+
+        var konto = new User
+        {
+            Login = login,
+            NazwaOrganizacji = "PLACEHOLDER",
+            Rola = RoleUzytkownika.Organizacja
+        };
+        konto.HasloHash = new PasswordHasher<User>().HashPassword(konto, login);
+
+        await userRepository.DodajAsync(konto);
+        return ServiceResult<KontoUzytkownikaDto>.Ok(MapujKonto(konto));
+    }
+
+    public async Task<ServiceResult> UsunKontoAsync(string login, string wykonujacyLogin)
+    {
+        if (string.IsNullOrWhiteSpace(login))
+        {
+            return ServiceResult.Fail(ServiceErrorType.BadRequest, "Nieprawidłowy login konta.");
+        }
+
+        if (string.Equals(login, wykonujacyLogin, StringComparison.Ordinal))
+        {
+            return ServiceResult.Fail(
+                ServiceErrorType.BadRequest,
+                "Nie można usunąć konta, na którym jesteś zalogowany.");
+        }
+
+        var konto = await userRepository.PobierzPoLoginieAsync(login);
+        if (konto is null)
+        {
+            return ServiceResult.Fail(ServiceErrorType.NotFound, "Nie znaleziono konta.");
+        }
+
+        if (konto.Rola == RoleUzytkownika.Koordynator)
+        {
+            var liczbaKoordynatorow = (await userRepository.PobierzWszystkichAsync())
+                .Count(user => user.Rola == RoleUzytkownika.Koordynator);
+            if (liczbaKoordynatorow <= 1)
+            {
+                return ServiceResult.Fail(
+                    ServiceErrorType.BadRequest,
+                    "Nie można usunąć ostatniego konta koordynatora.");
+            }
+        }
+
+        await userRepository.UsunAsync(konto);
+        return ServiceResult.Ok();
     }
 
     private static KontoUzytkownikaDto MapujKonto(User konto) =>
