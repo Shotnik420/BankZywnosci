@@ -1,10 +1,11 @@
-using System.Security.Claims;
 using BankZywnosci.DTOs;
 using BankZywnosci.Models;
 using BankZywnosci.Services;
+using BankZywnosci.Repositories.Interfaces;
 using BankZywnosci.Services.Interfaces;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using System.Security.Claims;
 
 namespace BankZywnosci.Endpoints;
 
@@ -117,4 +118,19 @@ public static class AuthEndpoints
         ServiceErrorType.Forbidden => Results.StatusCode(StatusCodes.Status403Forbidden),
         _ => Results.Problem(message)
     };
+        app.MapGet("/api/powiadomienia/magazynierzy", async (IUserRepository userRepository) =>
+        {
+            var magazynierzy = await userRepository.PobierzPoRoliAsync("Magazynier");
+            var wynik = magazynierzy
+                .Select(u => new
+                {
+                    login = u.Login,
+                    nazwaOrganizacji = u.NazwaOrganizacji
+                })
+                .ToList();
+
+            return Results.Ok(wynik);
+        });
+    }
+
 }

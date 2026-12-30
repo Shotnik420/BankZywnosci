@@ -10,4 +10,7 @@ public interface IPowiadomienieService
     Task WyslijPowiadomienieOZmianieStatusuAsync(Zapotrzebowanie zapotrzebowanie, string? dodatkowyOpis = null);
     Task<ServiceResult> OznaczJakoPrzeczytaneAsync(string id, string nazwaOrganizacji);
     Task OznaczWszystkieJakoPrzeczytaneAsync(string nazwaOrganizacji);
+    Task<List<ProduktAlertDto>> PobierzAlertyWaznosciDlaKoordynatoraAsync(int dniWyprzedzenia = 7);
+    Task<ServiceResult> PrzypiszUtylizacjeAsync(PrzypiszUtylizacjeRequest request);
+    Task<ServiceResult> PotwierdzUtylizacjeAsync(string powiadomienieId, string nazwaOrganizacji);
 }

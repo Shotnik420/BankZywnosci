@@ -21,6 +21,7 @@ import {
   type ZapotrzebowanieDto,
 } from '@/types/api';
 
+import UtylizacjeCard from '@/components/UtylizacjeCard.vue';
 import LoginView from '@/components/LoginView.vue';
 import PasswordResetModal from '@/components/PasswordResetModal.vue';
 import TopBar from '@/components/TopBar.vue';
@@ -259,21 +260,29 @@ async function zmienStan(id: string, stanRealizacji: StanRealizacjiValue) {
   }
 }
 
+const usuwanePowiadomienia = new Set<string>();
+
 async function oznaczPrzeczytane(id: string) {
+  if (usuwanePowiadomienia.has(id)) return;
+  usuwanePowiadomienia.add(id);
+  bladAkcji.value = '';
   try {
     await api.oznaczPowiadomieniePrzeczytane(id);
-    await zaladujDane();
+    powiadomienia.value = powiadomienia.value.filter((n) => n.id !== id);
   } catch (err) {
-    bladAkcji.value = opisBledu(err, 'Nie udało się zaktualizować powiadomienia.');
+    bladAkcji.value = opisBledu(err, 'Nie udało się usunąć powiadomienia.');
+  } finally {
+    usuwanePowiadomienia.delete(id);
   }
 }
 
 async function oznaczWszystkiePrzeczytane() {
+  bladAkcji.value = '';
   try {
     await api.oznaczWszystkiePowiadomieniaPrzeczytane();
-    await zaladujDane();
+    powiadomienia.value = [];
   } catch (err) {
-    bladAkcji.value = opisBledu(err, 'Nie udało się zaktualizować powiadomień.');
+    bladAkcji.value = opisBledu(err, 'Nie udało się usunąć powiadomień.');
   }
 }
 
@@ -330,6 +339,8 @@ onMounted(sprawdzSesje);
       @reject="modalOdrzucenia = $event"
       @change-status="zmienStan"
     />
+
+    <UtylizacjeCard v-if="user.rola === 'Magazynier'" @utylizacja-wykonana="zaladujDane" />
 
     <InventoryCard
       v-if="user.rola === 'Koordynator' || user.rola === 'Magazynier'"
