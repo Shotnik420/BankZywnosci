@@ -34,6 +34,19 @@ export interface MagazynierDto {
   nazwa: string;
 }
 
+export interface KontoUzytkownikaDto {
+  login: string;
+  nazwaOrganizacji: string;
+  rola: RolaUzytkownika;
+}
+
+export interface EdycjaKontaDto {
+  login: string;
+  nazwaOrganizacji: string;
+  rola: RolaUzytkownika;
+  haslo: string | null;
+}
+
 export interface KategoriaDto {
   id: string;
   nazwa: string;

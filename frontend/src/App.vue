@@ -4,8 +4,10 @@ import { api, ApiError } from '@/api/client';
 import {
   STANY_TEKST,
   type AkceptacjaZapotrzebowaniaDto,
+  type EdycjaKontaDto,
   type EdycjaZapotrzebowaniaDto,
   type KategoriaDto,
+  type KontoUzytkownikaDto,
   type LoginDto,
   type MagazynierDto,
   type NoweZapotrzebowanieDto,
@@ -31,6 +33,7 @@ import InventoryCard from '@/components/InventoryCard.vue';
 import AcceptRequestModal from '@/components/AcceptRequestModal.vue';
 import EditRequestModal from '@/components/EditRequestModal.vue';
 import RejectRequestModal from '@/components/RejectRequestModal.vue';
+import AccountsManagementCard from '@/components/AccountsManagementCard.vue';
 
 const user = ref<UserInfoDto | null>(null);
 const bladLogowania = ref('');
@@ -41,6 +44,8 @@ const kategorie = ref<KategoriaDto[]>([]);
 const produkty = ref<ProduktDto[]>([]);
 const zapotrzebowania = ref<ZapotrzebowanieDto[]>([]);
 const magazynierzy = ref<MagazynierDto[]>([]);
+const konta = ref<KontoUzytkownikaDto[]>([]);
+const wybraneKontoLogin = ref('');
 const powiadomienia = ref<PowiadomienieDto[]>([]);
 const podgladDoboru = ref<WynikDoboruDto | null>(null);
 const ostatniPodgladPayload = ref<NoweZapotrzebowanieDto | null>(null);
@@ -84,7 +89,12 @@ async function zaladujDane() {
     zapotrzebowania.value = zap;
 
     if (user.value?.rola === 'Koordynator') {
-      magazynierzy.value = await api.getMagazynierzy();
+      const [magazynierzyResponse, kontaResponse] = await Promise.all([
+        api.getMagazynierzy(),
+        api.getKonta(),
+      ]);
+      magazynierzy.value = magazynierzyResponse;
+      konta.value = kontaResponse;
     } else if (user.value?.rola === 'Organizacja') {
       powiadomienia.value = await api.getPowiadomienia();
       const target =
@@ -124,6 +134,7 @@ async function wyloguj() {
   zapotrzebowania.value = [];
   powiadomienia.value = [];
   magazynierzy.value = [];
+  konta.value = [];
   podgladDoboru.value = null;
   ostatniPodgladPayload.value = null;
   komunikat.value = '';
@@ -193,6 +204,48 @@ async function zatwierdzOdrzucenie(id: string, payload: OdrzucenieZapotrzebowani
     await zaladujDane();
   } catch (err) {
     bladAkcji.value = opisBledu(err, 'Błąd podczas odrzucania zapotrzebowania.');
+  }
+}
+
+async function zapiszKonto(login: string, payload: EdycjaKontaDto) {
+  bladAkcji.value = '';
+  try {
+    const zapisaneKonto = await api.edytujKonto(login, payload);
+    wybraneKontoLogin.value = zapisaneKonto.login;
+    if (user.value?.login === login) {
+      user.value = {
+        login: zapisaneKonto.login,
+        rola: zapisaneKonto.rola,
+        nazwaOrganizacji: zapisaneKonto.nazwaOrganizacji,
+      };
+    }
+    komunikat.value = `Zapisano konto „${zapisaneKonto.login}”.`;
+    await zaladujDane();
+  } catch (err) {
+    bladAkcji.value = opisBledu(err, 'Nie udało się zapisać konta.');
+  }
+}
+
+async function dodajKontoOrganizacji() {
+  bladAkcji.value = '';
+  try {
+    const konto = await api.utworzKontoOrganizacji();
+    wybraneKontoLogin.value = konto.login;
+    komunikat.value = `Dodano konto organizacji „${konto.login}”.`;
+    await zaladujDane();
+  } catch (err) {
+    bladAkcji.value = opisBledu(err, 'Nie udało się utworzyć konta organizacji.');
+  }
+}
+
+async function usunKonto(login: string) {
+  bladAkcji.value = '';
+  try {
+    await api.usunKonto(login);
+    komunikat.value = `Usunięto konto „${login}”. Historia zapotrzebowań pozostała w systemie.`;
+    await zaladujDane();
+  } catch (err) {
+    bladAkcji.value = opisBledu(err, 'Nie udało się usunąć konta.');
   }
 }
 
@@ -292,6 +345,15 @@ onMounted(sprawdzSesje);
     <InventoryCard
       v-if="user.rola === 'Koordynator' || user.rola === 'Magazynier'"
       :produkty="produkty"
+    />
+
+    <AccountsManagementCard
+      v-if="user.rola === 'Koordynator'"
+      :konta="konta"
+      v-model:selected-login="wybraneKontoLogin"
+      @save="zapiszKonto"
+      @create-organization="dodajKontoOrganizacji"
+      @delete="usunKonto"
     />
   </div>
 

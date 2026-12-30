@@ -76,6 +76,25 @@ textarea {
   max-width: 480px;
 }
 
+.account-management-form {
+  margin: 0 auto;
+}
+
+.account-management-form label {
+  text-align: center;
+}
+
+.account-management-form button {
+  justify-self: center;
+}
+
+.account-management-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .two-col {
   display: grid;
   grid-template-columns: 1fr 1fr;

@@ -1,9 +1,11 @@
+using System.Security.Claims;
 using BankZywnosci.Data;
 using BankZywnosci.Endpoints;
 using BankZywnosci.Repositories;
 using BankZywnosci.Repositories.Interfaces;
 using BankZywnosci.Services;
 using BankZywnosci.Services.Interfaces;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
 using MongoDB.Driver;
@@ -34,6 +36,24 @@ builder.Services.AddScoped<IZapotrzebowanieService, ZapotrzebowanieService>();
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
+        options.Events.OnValidatePrincipal = async context =>
+        {
+            var login = context.Principal?.Identity?.Name;
+            var userRepository = context.HttpContext.RequestServices
+                .GetRequiredService<IUserRepository>();
+            var user = string.IsNullOrWhiteSpace(login)
+                ? null
+                : await userRepository.PobierzPoLoginieAsync(login);
+            var role = context.Principal?.FindFirstValue(ClaimTypes.Role);
+            var organizationName = context.Principal?.FindFirstValue("NazwaOrganizacji");
+
+            if (user is null || user.Rola != role || user.NazwaOrganizacji != organizationName)
+            {
+                context.RejectPrincipal();
+                await context.HttpContext.SignOutAsync(
+                    CookieAuthenticationDefaults.AuthenticationScheme);
+            }
+        };
         options.Events.OnRedirectToLogin = ctx =>
         {
             ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
