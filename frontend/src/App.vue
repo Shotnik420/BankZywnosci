@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { api, ApiError } from '@/api/client';
 import {
   STANY_TEKST,
   type AkceptacjaZapotrzebowaniaDto,
+  type EdycjaKontaDto,
   type EdycjaZapotrzebowaniaDto,
   type KategoriaDto,
+  type KontoUzytkownikaDto,
   type LoginDto,
   type MagazynierDto,
   type NoweZapotrzebowanieDto,
@@ -15,21 +17,27 @@ import {
   type PrzyjecieDaruDto,
   type StanRealizacjiValue,
   type UserInfoDto,
+  type WniosekRejestracjiDto,
   type WynikDoboruDto,
   type ZapotrzebowanieDto,
 } from '@/types/api';
 
+import UtylizacjeCard from '@/components/UtylizacjeCard.vue';
 import LoginView from '@/components/LoginView.vue';
 import PasswordResetModal from '@/components/PasswordResetModal.vue';
+import CreateAccountModal from '@/components/CreateAccountModal.vue';
 import TopBar from '@/components/TopBar.vue';
 import NotificationsCard from '@/components/NotificationsCard.vue';
 import NewRequestCard from '@/components/NewRequestCard.vue';
 import DonationIntakeCard from '@/components/DonationIntakeCard.vue';
+import FlowReportCard from '@/components/FlowReportCard.vue';
 import RequestsTableCard from '@/components/RequestsTableCard.vue';
 import InventoryCard from '@/components/InventoryCard.vue';
+import RegistrationRequestsCard from '@/components/RegistrationRequestsCard.vue';
 import AcceptRequestModal from '@/components/AcceptRequestModal.vue';
 import EditRequestModal from '@/components/EditRequestModal.vue';
 import RejectRequestModal from '@/components/RejectRequestModal.vue';
+import AccountsManagementCard from '@/components/AccountsManagementCard.vue';
 
 const user = ref<UserInfoDto | null>(null);
 const bladLogowania = ref('');
@@ -40,11 +48,19 @@ const kategorie = ref<KategoriaDto[]>([]);
 const produkty = ref<ProduktDto[]>([]);
 const zapotrzebowania = ref<ZapotrzebowanieDto[]>([]);
 const magazynierzy = ref<MagazynierDto[]>([]);
+const wnioskiRejestracji = ref<WniosekRejestracjiDto[]>([]);
+const zakladkaKoordynatora = ref<'zapotrzebowania' | 'wnioski'>('zapotrzebowania');
+const konta = ref<KontoUzytkownikaDto[]>([]);
+const wybraneKontoLogin = ref('');
 const powiadomienia = ref<PowiadomienieDto[]>([]);
+const liczbaOczekujacychWnioskow = computed(
+  () => wnioskiRejestracji.value.filter((w) => w.statusKonta === 'Oczekujace').length,
+);
 const podgladDoboru = ref<WynikDoboruDto | null>(null);
 const ostatniPodgladPayload = ref<NoweZapotrzebowanieDto | null>(null);
 
 const modalPrzypomnieniaOtwarty = ref(false);
+const modalRejestracjiOtwarty = ref(false);
 const poczatkowyLoginDoResetu = ref('');
 const modalAkceptacji = ref<ZapotrzebowanieDto | null>(null);
 const modalEdycji = ref<ZapotrzebowanieDto | null>(null);
@@ -83,7 +99,14 @@ async function zaladujDane() {
     zapotrzebowania.value = zap;
 
     if (user.value?.rola === 'Koordynator') {
-      magazynierzy.value = await api.getMagazynierzy();
+      const [mag, wnioski, kontaResponse] = await Promise.all([
+        api.getMagazynierzy(),
+        api.getWnioskiRejestracji(),
+        api.getKonta(),
+      ]);
+      magazynierzy.value = mag;
+      wnioskiRejestracji.value = wnioski;
+      konta.value = kontaResponse;
     } else if (user.value?.rola === 'Organizacja') {
       powiadomienia.value = await api.getPowiadomienia();
       const target =
@@ -123,6 +146,9 @@ async function wyloguj() {
   zapotrzebowania.value = [];
   powiadomienia.value = [];
   magazynierzy.value = [];
+  wnioskiRejestracji.value = [];
+  zakladkaKoordynatora.value = 'zapotrzebowania';
+  konta.value = [];
   podgladDoboru.value = null;
   ostatniPodgladPayload.value = null;
   komunikat.value = '';
@@ -209,6 +235,48 @@ async function zatwierdzOdrzucenie(id: string, payload: OdrzucenieZapotrzebowani
   }
 }
 
+async function zapiszKonto(login: string, payload: EdycjaKontaDto) {
+  bladAkcji.value = '';
+  try {
+    const zapisaneKonto = await api.edytujKonto(login, payload);
+    wybraneKontoLogin.value = zapisaneKonto.login;
+    if (user.value?.login === login) {
+      user.value = {
+        login: zapisaneKonto.login,
+        rola: zapisaneKonto.rola,
+        nazwaOrganizacji: zapisaneKonto.nazwaOrganizacji,
+      };
+    }
+    komunikat.value = `Zapisano konto „${zapisaneKonto.login}”.`;
+    await zaladujDane();
+  } catch (err) {
+    bladAkcji.value = opisBledu(err, 'Nie udało się zapisać konta.');
+  }
+}
+
+async function dodajKontoOrganizacji() {
+  bladAkcji.value = '';
+  try {
+    const konto = await api.utworzKontoOrganizacji();
+    wybraneKontoLogin.value = konto.login;
+    komunikat.value = `Dodano konto organizacji „${konto.login}”.`;
+    await zaladujDane();
+  } catch (err) {
+    bladAkcji.value = opisBledu(err, 'Nie udało się utworzyć konta organizacji.');
+  }
+}
+
+async function usunKonto(login: string) {
+  bladAkcji.value = '';
+  try {
+    await api.usunKonto(login);
+    komunikat.value = `Usunięto konto „${login}”. Historia zapotrzebowań pozostała w systemie.`;
+    await zaladujDane();
+  } catch (err) {
+    bladAkcji.value = opisBledu(err, 'Nie udało się usunąć konta.');
+  }
+}
+
 async function zmienStan(id: string, stanRealizacji: StanRealizacjiValue) {
   bladAkcji.value = '';
   try {
@@ -220,21 +288,51 @@ async function zmienStan(id: string, stanRealizacji: StanRealizacjiValue) {
   }
 }
 
+const usuwanePowiadomienia = new Set<string>();
+
 async function oznaczPrzeczytane(id: string) {
+  if (usuwanePowiadomienia.has(id)) return;
+  usuwanePowiadomienia.add(id);
+  bladAkcji.value = '';
   try {
     await api.oznaczPowiadomieniePrzeczytane(id);
-    await zaladujDane();
+    powiadomienia.value = powiadomienia.value.filter((n) => n.id !== id);
   } catch (err) {
-    bladAkcji.value = opisBledu(err, 'Nie udało się zaktualizować powiadomienia.');
+    bladAkcji.value = opisBledu(err, 'Nie udało się usunąć powiadomienia.');
+  } finally {
+    usuwanePowiadomienia.delete(id);
   }
 }
 
 async function oznaczWszystkiePrzeczytane() {
+  bladAkcji.value = '';
   try {
     await api.oznaczWszystkiePowiadomieniaPrzeczytane();
+    powiadomienia.value = [];
+  } catch (err) {
+    bladAkcji.value = opisBledu(err, 'Nie udało się usunąć powiadomień.');
+  }
+}
+
+async function akceptujWniosek(login: string) {
+  bladAkcji.value = '';
+  try {
+    await api.akceptujWniosekRejestracji(login);
+    komunikat.value = `Konto organizacji "${login}" zostało zaakceptowane. Organizacja może się teraz zalogować.`;
     await zaladujDane();
   } catch (err) {
-    bladAkcji.value = opisBledu(err, 'Nie udało się zaktualizować powiadomień.');
+    bladAkcji.value = opisBledu(err, 'Nie udało się zaakceptować wniosku rejestracyjnego.');
+  }
+}
+
+async function odrzucWniosek(login: string, powod: string | null) {
+  bladAkcji.value = '';
+  try {
+    await api.odrzucWniosekRejestracji(login, { powod });
+    komunikat.value = `Wniosek rejestracyjny dla "${login}" został odrzucony.`;
+    await zaladujDane();
+  } catch (err) {
+    bladAkcji.value = opisBledu(err, 'Nie udało się odrzucić wniosku rejestracyjnego.');
   }
 }
 
@@ -248,6 +346,7 @@ onMounted(sprawdzSesje);
     :blad-logowania="bladLogowania"
     @login="zaloguj"
     @open-reset="otworzPrzypomnienie"
+    @open-register="modalRejestracjiOtwarty = true"
   />
 
   <!-- PANEL PO ZALOGOWANIU -->
@@ -261,27 +360,25 @@ onMounted(sprawdzSesje);
 
     <p v-if="bladAkcji" class="error" style="margin-bottom: 14px">{{ bladAkcji }}</p>
 
-    <NotificationsCard
-      v-if="user.rola === 'Organizacja'"
-      :powiadomienia="powiadomienia"
-      @mark-read="oznaczPrzeczytane"
-      @mark-all-read="oznaczWszystkiePrzeczytane"
-    />
-
-    <NewRequestCard
-      v-if="user.rola === 'Organizacja'"
-      :kategorie="kategorie"
-      :podglad-doboru="podgladDoboru"
-      @preview="pobierzPodgladDoboru"
-      @submit="zlozZapotrzebowanie"
-    />
-
-    <DonationIntakeCard
-      v-if="user.rola === 'Magazynier'"
-      :kategorie="kategorie"
-      :produkty="produkty"
-      @submit="przyjmijDar"
-    />
+    <div v-if="user.rola === 'Koordynator'" class="tabs-bar">
+      <button
+        type="button"
+        :class="['tab-btn', { active: zakladkaKoordynatora === 'zapotrzebowania' }]"
+        @click="zakladkaKoordynatora = 'zapotrzebowania'"
+      >
+        Zapotrzebowania i magazyn
+      </button>
+      <button
+        type="button"
+        :class="['tab-btn', { active: zakladkaKoordynatora === 'wnioski' }]"
+        @click="zakladkaKoordynatora = 'wnioski'"
+      >
+        Wnioski o konto
+        <span v-if="liczbaOczekujacychWnioskow > 0" class="tab-count">
+          {{ liczbaOczekujacychWnioskow }}
+        </span>
+      </button>
+    </div>
 
     <RequestsTableCard
       :rola="user.rola"
@@ -292,11 +389,69 @@ onMounted(sprawdzSesje);
       @cancel="anulujZapotrzebowanie"
       @change-status="zmienStan"
     />
-
-    <InventoryCard
-      v-if="user.rola === 'Koordynator' || user.rola === 'Magazynier'"
-      :produkty="produkty"
+    <RegistrationRequestsCard
+      v-if="user.rola === 'Koordynator' && zakladkaKoordynatora === 'wnioski'"
+      :wnioski="wnioskiRejestracji"
+      @accept="akceptujWniosek"
+      @reject="odrzucWniosek"
     />
+
+    <template v-else>
+      <NotificationsCard
+        v-if="user.rola === 'Organizacja'"
+        :powiadomienia="powiadomienia"
+        @mark-read="oznaczPrzeczytane"
+        @mark-all-read="oznaczWszystkiePrzeczytane"
+      />
+
+      <NewRequestCard
+        v-if="user.rola === 'Organizacja'"
+        :kategorie="kategorie"
+        :podglad-doboru="podgladDoboru"
+        @preview="pobierzPodgladDoboru"
+        @submit="zlozZapotrzebowanie"
+      />
+
+      <DonationIntakeCard
+        v-if="user.rola === 'Magazynier'"
+        :kategorie="kategorie"
+        :produkty="produkty"
+        @submit="przyjmijDar"
+      />
+
+      <FlowReportCard
+        v-if="user.rola === 'Koordynator'"
+        :kategorie="kategorie"
+      />
+
+      <RequestsTableCard
+        :rola="user.rola"
+        :zapotrzebowania="zapotrzebowania"
+        @accept="modalAkceptacji = $event"
+        @edit="modalEdycji = $event"
+        @reject="modalOdrzucenia = $event"
+        @change-status="zmienStan"
+      />
+
+      <UtylizacjeCard
+        v-if="user.rola === 'Magazynier'"
+        @utylizacja-wykonana="zaladujDane"
+      />
+
+      <InventoryCard
+        v-if="user.rola === 'Koordynator' || user.rola === 'Magazynier'"
+        :produkty="produkty"
+      />
+
+      <AccountsManagementCard
+        v-if="user.rola === 'Koordynator'"
+        :konta="konta"
+        v-model:selected-login="wybraneKontoLogin"
+        @save="zapiszKonto"
+        @create-organization="dodajKontoOrganizacji"
+        @delete="usunKonto"
+      />
+    </template>
   </div>
 
   <!-- MODALE -->
@@ -304,6 +459,11 @@ onMounted(sprawdzSesje);
     :open="modalPrzypomnieniaOtwarty"
     :initial-login="poczatkowyLoginDoResetu"
     @close="modalPrzypomnieniaOtwarty = false"
+  />
+
+  <CreateAccountModal
+    :open="modalRejestracjiOtwarty"
+    @close="modalRejestracjiOtwarty = false"
   />
 
   <AcceptRequestModal

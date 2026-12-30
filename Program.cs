@@ -1,9 +1,11 @@
+using System.Security.Claims;
 using BankZywnosci.Data;
 using BankZywnosci.Endpoints;
 using BankZywnosci.Repositories;
 using BankZywnosci.Repositories.Interfaces;
 using BankZywnosci.Services;
 using BankZywnosci.Services.Interfaces;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
@@ -21,8 +23,10 @@ builder.Services.AddDbContext<BankDbContext>(options =>
 builder.Services.AddScoped<IKategoriaRepository, KategoriaRepository>();
 builder.Services.AddScoped<IProduktRepository, ProduktRepository>();
 builder.Services.AddScoped<IUserRepository, UserRepository>();
+builder.Services.AddScoped<IPasswordResetTokenRepository, PasswordResetTokenRepository>();
 builder.Services.AddScoped<IZapotrzebowanieRepository, ZapotrzebowanieRepository>();
 builder.Services.AddScoped<IPowiadomienieRepository, PowiadomienieRepository>();
+builder.Services.AddScoped<IRuchMagazynowyRepository, RuchMagazynowyRepository>();
 
 // Warstwa serwisów (Business Logic Layer)
 builder.Services.AddScoped<IAuthService, AuthService>();
@@ -30,11 +34,31 @@ builder.Services.AddScoped<IProduktService, ProduktService>();
 builder.Services.AddScoped<IDoborAsortymentuService, DoborAsortymentuService>();
 builder.Services.AddScoped<IPowiadomienieService, PowiadomienieService>();
 builder.Services.AddScoped<IZapotrzebowanieService, ZapotrzebowanieService>();
+builder.Services.AddScoped<IRuchMagazynowyService, RuchMagazynowyService>();
+builder.Services.AddScoped<IRaportPrzeplywuService, RaportPrzeplywuService>();
 
 // Uwierzytelnianie i autoryzacja (Cookie Auth)
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
+        options.Events.OnValidatePrincipal = async context =>
+        {
+            var login = context.Principal?.Identity?.Name;
+            var userRepository = context.HttpContext.RequestServices
+                .GetRequiredService<IUserRepository>();
+            var user = string.IsNullOrWhiteSpace(login)
+                ? null
+                : await userRepository.PobierzPoLoginieAsync(login);
+            var role = context.Principal?.FindFirstValue(ClaimTypes.Role);
+            var organizationName = context.Principal?.FindFirstValue("NazwaOrganizacji");
+
+            if (user is null || user.Rola != role || user.NazwaOrganizacji != organizationName)
+            {
+                context.RejectPrincipal();
+                await context.HttpContext.SignOutAsync(
+                    CookieAuthenticationDefaults.AuthenticationScheme);
+            }
+        };
         options.Events.OnRedirectToLogin = ctx =>
         {
             ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
@@ -98,5 +122,6 @@ using (var scope = app.Services.CreateScope())
 app.MapAuthEndpoints();
 app.MapBankEndpoints();
 app.MapPowiadomieniaEndpoints();
+app.MapRaportyEndpoints();
 
 app.Run();

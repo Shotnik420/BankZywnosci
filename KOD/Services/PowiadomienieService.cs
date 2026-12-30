@@ -1,12 +1,16 @@
 using BankZywnosci.DTOs;
 using BankZywnosci.Models;
+using BankZywnosci.Repositories;
 using BankZywnosci.Repositories.Interfaces;
 using BankZywnosci.Services.Interfaces;
 using MongoDB.Bson;
 
 namespace BankZywnosci.Services;
 
-public class PowiadomienieService(IPowiadomienieRepository powiadomienieRepository) : IPowiadomienieService
+public class PowiadomienieService(
+    IPowiadomienieRepository powiadomienieRepository,
+    IProduktRepository produktRepository,
+    IUserRepository userRepository) : IPowiadomienieService
 {
     public async Task<List<PowiadomienieDto>> PobierzDlaOrganizacjiAsync(string nazwaOrganizacji)
     {
@@ -66,28 +70,63 @@ public class PowiadomienieService(IPowiadomienieRepository powiadomienieReposito
         if (powiadomienie is null)
             return ServiceResult.Fail(ServiceErrorType.NotFound, "Nie znaleziono powiadomienia.");
 
-        if (powiadomienie.OdbiorcaOrganizacja != nazwaOrganizacji)
+        if (string.IsNullOrWhiteSpace(nazwaOrganizacji) || powiadomienie.OdbiorcaOrganizacja != nazwaOrganizacji)
             return ServiceResult.Fail(ServiceErrorType.Forbidden, "Brak dostępu do tego powiadomienia.");
 
-        powiadomienie.Przeczytane = true;
-        await powiadomienieRepository.ZapiszZmianyAsync();
+        await powiadomienieRepository.UsunAsync(powiadomienie);
         return ServiceResult.Ok();
     }
 
     public async Task OznaczWszystkieJakoPrzeczytaneAsync(string nazwaOrganizacji)
     {
-        var lista = await powiadomienieRepository.PobierzDlaOrganizacjiAsync(nazwaOrganizacji);
-        var zmieniono = false;
-        foreach (var p in lista.Where(x => !x.Przeczytane))
-        {
-            p.Przeczytane = true;
-            zmieniono = true;
-        }
+        if (string.IsNullOrWhiteSpace(nazwaOrganizacji)) return;
 
-        if (zmieniono)
+        await powiadomienieRepository.UsunWszystkieDlaOrganizacjiAsync(nazwaOrganizacji);
+    }
+
+    public async Task<List<ProduktAlertDto>> PobierzAlertyWaznosciDlaKoordynatoraAsync(int dniWyprzedzenia = 7)
+    {
+        var dzis = DateTime.UtcNow.Date;
+        var granica = dzis.AddDays(dniWyprzedzenia);
+
+        var produkty = await produktRepository.PobierzWszystkieAsync();
+
+        return produkty
+            .Where(p => p.DataWaznosci.HasValue && p.DataWaznosci.Value.Date <= granica && p.IloscNaStanie > 0)
+            .OrderBy(p => p.DataWaznosci!.Value)
+            .Select(p => new ProduktAlertDto(
+                ProduktId: p.Id.ToString(),
+                Nazwa: p.Nazwa,
+                IloscNaStanie: p.IloscNaStanie,
+                DataWaznosci: p.DataWaznosci!.Value,
+                DniDoKonca: (p.DataWaznosci.Value.Date - dzis).Days,
+                CzyPrzeterminowany: p.DataWaznosci.Value.Date < dzis
+            ))
+            .ToList();
+    }
+
+    public async Task<ServiceResult> PrzypiszUtylizacjeAsync(PrzypiszUtylizacjeRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.MagazynierLogin))
+            return ServiceResult.Fail(ServiceErrorType.BadRequest, "Wybierz magazyniera.");
+
+        var magazynier = await userRepository.PobierzPoLoginieAsync(request.MagazynierLogin);
+        if (magazynier is null)
+            return ServiceResult.Fail(ServiceErrorType.NotFound, "Nie znaleziono wybranego magazyniera.");
+
+        var powiadomienie = new Powiadomienie
         {
-            await powiadomienieRepository.ZapiszZmianyAsync();
-        }
+            OdbiorcaOrganizacja = magazynier.NazwaOrganizacji,
+            OdbiorcaLogin = magazynier.Login,
+            ZapotrzebowanieId = request.ProduktId,
+            Typ = "Utylizacja",
+            Tresc = $"Zlecenie utylizacji: '{request.NazwaProduktu}' ({request.IloscNaStanie} szt.) – produkt po terminie przydatności.",
+            Przeczytane = false,
+            DataUtworzenia = DateTime.UtcNow
+        };
+
+        await powiadomienieRepository.DodajAsync(powiadomienie);
+        return ServiceResult.Ok();
     }
 
     private static string OpisZapotrzebowania(Zapotrzebowanie z) =>
@@ -105,4 +144,31 @@ public class PowiadomienieService(IPowiadomienieRepository powiadomienieReposito
         StatusRealizacji.Anulowane => "Anulowane",
         _ => "Nieznany"
     };
+    public async Task<ServiceResult> PotwierdzUtylizacjeAsync(string powiadomienieId, string nazwaOrganizacji)
+    {
+        if (!ObjectId.TryParse(powiadomienieId, out var objectId))
+            return ServiceResult.Fail(ServiceErrorType.BadRequest, "Nieprawidłowy identyfikator powiadomienia.");
+
+        var powiadomienie = await powiadomienieRepository.PobierzPoIdAsync(objectId);
+        if (powiadomienie is null)
+            return ServiceResult.Fail(ServiceErrorType.NotFound, "Nie znaleziono powiadomienia.");
+
+        if (powiadomienie.OdbiorcaOrganizacja != nazwaOrganizacji)
+            return ServiceResult.Fail(ServiceErrorType.Forbidden, "Brak dostępu do tego powiadomienia.");
+
+        // Usuń produkt z magazynu, jeśli mamy jego ID
+        if (ObjectId.TryParse(powiadomienie.ZapotrzebowanieId, out var produktId))
+        {
+            var produkt = await produktRepository.PobierzPoIdAsync(produktId);
+            if (produkt is not null)
+            {
+                await produktRepository.UsunAsync(produkt);
+            }
+        }
+
+        // Usuń powiadomienie z bazy
+        await powiadomienieRepository.UsunAsync(powiadomienie);
+
+        return ServiceResult.Ok();
+    }
 }

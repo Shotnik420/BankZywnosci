@@ -17,9 +17,10 @@ public static class BankEndpoints
         // Przyjęcie darów na stan magazynowy (Magazynier)
         app.MapPost("/api/produkty/przyjecie", async (
             PrzyjecieDaruDto dto,
-            IProduktService produktService) =>
+            IProduktService produktService,
+            ClaimsPrincipal user) =>
         {
-            var wynik = await produktService.PrzyjmijDarAsync(dto);
+            var wynik = await produktService.PrzyjmijDarAsync(dto, PobierzNazweOperatora(user));
             return wynik.Success
                 ? Results.Created($"/api/produkty/{wynik.Value!.Id}", wynik.Value)
                 : MapujBlad(wynik.ErrorType, wynik.ErrorMessage);
@@ -83,9 +84,10 @@ public static class BankEndpoints
         app.MapPost("/api/zapotrzebowania/{id}/akceptuj", async (
             string id,
             AkceptacjaZapotrzebowaniaDto dto,
-            IZapotrzebowanieService service) =>
+            IZapotrzebowanieService service,
+            ClaimsPrincipal user) =>
         {
-            var wynik = await service.AkceptujAsync(id, dto);
+            var wynik = await service.AkceptujAsync(id, dto, PobierzNazweOperatora(user));
             return wynik.Success
                 ? Results.Ok(wynik.Value)
                 : MapujBlad(wynik.ErrorType, wynik.ErrorMessage);
@@ -133,6 +135,15 @@ public static class BankEndpoints
                 ? Results.Ok(wynik.Value)
                 : MapujBlad(wynik.ErrorType, wynik.ErrorMessage);
         }).RequireAuthorization(p => p.RequireRole(RoleUzytkownika.Organizacja));   
+    }
+
+    private static string PobierzNazweOperatora(ClaimsPrincipal user)
+    {
+        var nazwa = user.FindFirstValue("NazwaOrganizacji");
+        if (!string.IsNullOrWhiteSpace(nazwa)) return nazwa;
+
+        var login = user.Identity?.Name;
+        return !string.IsNullOrWhiteSpace(login) ? login : "Nieznany";
     }
 
     private static IResult MapujBlad(ServiceErrorType errorType, string? message) => errorType switch
