@@ -55,10 +55,10 @@ public static class DbInitializer
 
         // 5. Konta użytkowników zgodne z diagramem UML
         var hasher = new PasswordHasher<User>();
-        DodajUzytkownikaJesliBrak(db, hasher, "koordynator", "koord123", RoleUzytkownika.Koordynator, "Bank Żywności - Koordynator");
-        DodajUzytkownikaJesliBrak(db, hasher, "magazynier", "magazyn123", RoleUzytkownika.Magazynier, "Jan Kowalski (Magazyn Główny)");
-        DodajUzytkownikaJesliBrak(db, hasher, "magazynier2", "magazyn123", RoleUzytkownika.Magazynier, "Anna Nowak (Magazyn Północ)");
-        DodajUzytkownikaJesliBrak(db, hasher, "caritas", "caritas123", RoleUzytkownika.Organizacja, "Caritas Oddział Miejski");
+        DodajUzytkownikaJesliBrak(db, hasher, "koordynator", "koord123", RoleUzytkownika.Koordynator, "Bank Żywności - Koordynator", "koordynator@bankzywnosci.pl");
+        DodajUzytkownikaJesliBrak(db, hasher, "magazynier", "magazyn123", RoleUzytkownika.Magazynier, "Jan Kowalski (Magazyn Główny)", "magazynier@bankzywnosci.pl");
+        DodajUzytkownikaJesliBrak(db, hasher, "magazynier2", "magazyn123", RoleUzytkownika.Magazynier, "Anna Nowak (Magazyn Północ)", "magazynier2@bankzywnosci.pl");
+        DodajUzytkownikaJesliBrak(db, hasher, "caritas", "caritas123", RoleUzytkownika.Organizacja, "Caritas Oddział Miejski", "caritas@bankzywnosci.pl");
 
         db.SaveChanges();
 
@@ -95,15 +95,26 @@ public static class DbInitializer
         string login,
         string haslo,
         string rola,
-        string nazwaOrganizacji)
+        string nazwaOrganizacji,
+        string email)
     {
-        if (db.Uzytkownicy.Any(u => u.Login == login)) return;
+        var istniejacy = db.Uzytkownicy.FirstOrDefault(u => u.Login == login);
+        if (istniejacy is not null)
+        {
+            if (string.IsNullOrWhiteSpace(istniejacy.Email))
+                istniejacy.Email = email;
+            if (string.IsNullOrWhiteSpace(istniejacy.StatusKonta))
+                istniejacy.StatusKonta = StatusKonta.Aktywne;
+            return;
+        }
 
         var user = new User
         {
             Login = login,
+            Email = email,
             Rola = rola,
-            NazwaOrganizacji = nazwaOrganizacji
+            NazwaOrganizacji = nazwaOrganizacji,
+            StatusKonta = StatusKonta.Aktywne
         };
         user.HasloHash = hasher.HashPassword(user, haslo);
         db.Uzytkownicy.Add(user);

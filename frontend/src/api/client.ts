@@ -1,16 +1,26 @@
 import type {
   AkceptacjaZapotrzebowaniaDto,
+  EdycjaKontaDto,
   EdycjaZapotrzebowaniaDto,
   KategoriaDto,
+  KontoUzytkownikaDto,
   LoginDto,
   MagazynierDto,
+  MessageResponseDto,
   NoweZapotrzebowanieDto,
+  OdrzucenieWnioskuDto,
   OdrzucenieZapotrzebowaniaDto,
+  PasswordResetConfirmDto,
+  PasswordResetRequestDto,
+  PasswordResetRequestResponseDto,
   PodgladDoboruDto,
   PowiadomienieDto,
   ProduktDto,
   PrzyjecieDaruDto,
+  RegisterDto,
+  RegisterResponseDto,
   UserInfoDto,
+  WniosekRejestracjiDto,
   WynikDoboruDto,
   ZapotrzebowanieDto,
   ZmianaStanuDto,
@@ -90,6 +100,53 @@ export const api = {
     );
   },
 
+  register(dto: RegisterDto): Promise<RegisterResponseDto> {
+    return requestJson<RegisterResponseDto>(
+      '/api/register',
+      { method: 'POST', body: JSON.stringify(dto) },
+      'Nie udało się wysłać wniosku o utworzenie konta.',
+    );
+  },
+
+  getWnioskiRejestracji(): Promise<WniosekRejestracjiDto[]> {
+    return requestJson<WniosekRejestracjiDto[]>('/api/wnioski-rejestracji');
+  },
+
+  akceptujWniosekRejestracji(login: string): Promise<WniosekRejestracjiDto> {
+    return requestJson<WniosekRejestracjiDto>(
+      `/api/wnioski-rejestracji/${encodeURIComponent(login)}/akceptuj`,
+      { method: 'POST' },
+      'Nie udało się zaakceptować wniosku.',
+    );
+  },
+
+  odrzucWniosekRejestracji(
+    login: string,
+    dto: OdrzucenieWnioskuDto,
+  ): Promise<WniosekRejestracjiDto> {
+    return requestJson<WniosekRejestracjiDto>(
+      `/api/wnioski-rejestracji/${encodeURIComponent(login)}/odrzuc`,
+      { method: 'POST', body: JSON.stringify(dto) },
+      'Nie udało się odrzucić wniosku.',
+    );
+  },
+
+  requestPasswordReset(dto: PasswordResetRequestDto): Promise<PasswordResetRequestResponseDto> {
+    return requestJson<PasswordResetRequestResponseDto>(
+      '/api/password-reset/request',
+      { method: 'POST', body: JSON.stringify(dto) },
+      'Nie udało się wygenerować kodu resetowania hasła.',
+    );
+  },
+
+  confirmPasswordReset(dto: PasswordResetConfirmDto): Promise<MessageResponseDto> {
+    return requestJson<MessageResponseDto>(
+      '/api/password-reset/confirm',
+      { method: 'POST', body: JSON.stringify(dto) },
+      'Nie udało się zresetować hasła.',
+    );
+  },
+
   logout(): Promise<void> {
     return requestVoid('/api/logout', { method: 'POST' }, 'Nie udało się wylogować.');
   },
@@ -116,6 +173,34 @@ export const api = {
 
   getMagazynierzy(): Promise<MagazynierDto[]> {
     return requestJson<MagazynierDto[]>('/api/uzytkownicy/magazynierzy');
+  },
+
+  getKonta(): Promise<KontoUzytkownikaDto[]> {
+    return requestJson<KontoUzytkownikaDto[]>('/api/uzytkownicy');
+  },
+
+  edytujKonto(login: string, dto: EdycjaKontaDto): Promise<KontoUzytkownikaDto> {
+    return requestJson<KontoUzytkownikaDto>(
+      `/api/uzytkownicy/${encodeURIComponent(login)}`,
+      { method: 'PUT', body: JSON.stringify(dto) },
+      'Nie udało się zapisać konta.',
+    );
+  },
+
+  utworzKontoOrganizacji(): Promise<KontoUzytkownikaDto> {
+    return requestJson<KontoUzytkownikaDto>(
+      '/api/uzytkownicy/nowe-konto-organizacji',
+      { method: 'POST' },
+      'Nie udało się utworzyć konta organizacji.',
+    );
+  },
+
+  usunKonto(login: string): Promise<void> {
+    return requestVoid(
+      `/api/uzytkownicy/${encodeURIComponent(login)}`,
+      { method: 'DELETE' },
+      'Nie udało się usunąć konta.',
+    );
   },
 
   getPowiadomienia(): Promise<PowiadomienieDto[]> {
@@ -171,10 +256,18 @@ export const api = {
   },
 
   oznaczPowiadomieniePrzeczytane(id: string): Promise<void> {
-    return requestVoid(`/api/powiadomienia/${id}/przeczytaj`, { method: 'PATCH' });
+    return requestVoid(
+      `/api/powiadomienia/${id}`,
+      { method: 'DELETE' },
+      'Nie udało się usunąć powiadomienia.',
+    );
   },
 
   oznaczWszystkiePowiadomieniaPrzeczytane(): Promise<void> {
-    return requestVoid('/api/powiadomienia/przeczytaj-wszystkie', { method: 'PATCH' });
+    return requestVoid(
+      '/api/powiadomienia',
+      { method: 'DELETE' },
+      'Nie udało się usunąć powiadomień.',
+    );
   },
 };

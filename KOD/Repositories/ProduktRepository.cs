@@ -27,4 +27,9 @@ public class ProduktRepository(BankDbContext db) : IProduktRepository
 
     public Task ZapiszZmianyAsync() =>
         db.SaveChangesAsync();
+    public async Task UsunAsync(Produkt produkt)
+    {
+        db.Produkty.Remove(produkt);
+        await db.SaveChangesAsync();
+    }
 }

@@ -23,6 +23,55 @@ export interface LoginDto {
   haslo: string;
 }
 
+export type StatusKontaValue = 'Oczekujace' | 'Aktywne' | 'Odrzucone';
+
+export interface RegisterDto {
+  nazwaOrganizacji: string;
+  login: string;
+  email: string;
+  haslo: string;
+}
+
+export interface RegisterResponseDto {
+  login: string;
+  nazwaOrganizacji: string;
+  statusKonta: StatusKontaValue;
+  message: string;
+}
+
+export interface WniosekRejestracjiDto {
+  login: string;
+  nazwaOrganizacji: string;
+  email: string | null;
+  statusKonta: StatusKontaValue;
+  dataRejestracji: string | null;
+  dataDecyzji: string | null;
+  decyzjaPrzez: string | null;
+  powodOdrzucenia: string | null;
+}
+
+export interface OdrzucenieWnioskuDto {
+  powod: string | null;
+}
+
+export interface PasswordResetRequestDto {
+  loginLubEmail: string;
+}
+
+export interface PasswordResetRequestResponseDto {
+  message: string;
+  devResetToken?: string | null;
+}
+
+export interface PasswordResetConfirmDto {
+  token: string;
+  noweHaslo: string;
+}
+
+export interface MessageResponseDto {
+  message: string;
+}
+
 export interface UserInfoDto {
   login: string;
   rola: RolaUzytkownika;
@@ -32,6 +81,19 @@ export interface UserInfoDto {
 export interface MagazynierDto {
   login: string;
   nazwa: string;
+}
+
+export interface KontoUzytkownikaDto {
+  login: string;
+  nazwaOrganizacji: string;
+  rola: RolaUzytkownika;
+}
+
+export interface EdycjaKontaDto {
+  login: string;
+  nazwaOrganizacji: string;
+  rola: RolaUzytkownika;
+  haslo: string | null;
 }
 
 export interface KategoriaDto {
