@@ -374,3 +374,70 @@ th {
   gap: 8px;
   margin-top: 16px;
 }
+
+.tabs-bar {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+
+.tab-btn {
+  background: #fff;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tab-btn:hover {
+  background: #f1f5f9;
+}
+
+.tab-btn.active {
+  background: #16a34a;
+  color: #fff;
+  border-color: #16a34a;
+}
+
+.tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  background: #f59e0b;
+  color: #fff;
+}
+
+.tab-btn.active .tab-count {
+  background: #fff;
+  color: #15803d;
+}
+
+.filter-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.account-Oczekujace {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.account-Aktywne {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.account-Odrzucone {
+  background: #fee2e2;
+  color: #b91c1c;
+}

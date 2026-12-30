@@ -5,7 +5,8 @@ public enum ServiceErrorType
     None,
     BadRequest,
     NotFound,
-    Forbidden
+    Forbidden,
+    Conflict
 }
 
 public record ServiceResult<T>(bool Success, T? Value, ServiceErrorType ErrorType = ServiceErrorType.None, string? ErrorMessage = null)

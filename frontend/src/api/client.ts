@@ -6,13 +6,21 @@ import type {
   KontoUzytkownikaDto,
   LoginDto,
   MagazynierDto,
+  MessageResponseDto,
   NoweZapotrzebowanieDto,
+  OdrzucenieWnioskuDto,
   OdrzucenieZapotrzebowaniaDto,
+  PasswordResetConfirmDto,
+  PasswordResetRequestDto,
+  PasswordResetRequestResponseDto,
   PodgladDoboruDto,
   PowiadomienieDto,
   ProduktDto,
   PrzyjecieDaruDto,
+  RegisterDto,
+  RegisterResponseDto,
   UserInfoDto,
+  WniosekRejestracjiDto,
   WynikDoboruDto,
   ZapotrzebowanieDto,
   ZmianaStanuDto,
@@ -89,6 +97,53 @@ export const api = {
       '/api/login',
       { method: 'POST', body: JSON.stringify(dto) },
       'Błędny login lub hasło.',
+    );
+  },
+
+  register(dto: RegisterDto): Promise<RegisterResponseDto> {
+    return requestJson<RegisterResponseDto>(
+      '/api/register',
+      { method: 'POST', body: JSON.stringify(dto) },
+      'Nie udało się wysłać wniosku o utworzenie konta.',
+    );
+  },
+
+  getWnioskiRejestracji(): Promise<WniosekRejestracjiDto[]> {
+    return requestJson<WniosekRejestracjiDto[]>('/api/wnioski-rejestracji');
+  },
+
+  akceptujWniosekRejestracji(login: string): Promise<WniosekRejestracjiDto> {
+    return requestJson<WniosekRejestracjiDto>(
+      `/api/wnioski-rejestracji/${encodeURIComponent(login)}/akceptuj`,
+      { method: 'POST' },
+      'Nie udało się zaakceptować wniosku.',
+    );
+  },
+
+  odrzucWniosekRejestracji(
+    login: string,
+    dto: OdrzucenieWnioskuDto,
+  ): Promise<WniosekRejestracjiDto> {
+    return requestJson<WniosekRejestracjiDto>(
+      `/api/wnioski-rejestracji/${encodeURIComponent(login)}/odrzuc`,
+      { method: 'POST', body: JSON.stringify(dto) },
+      'Nie udało się odrzucić wniosku.',
+    );
+  },
+
+  requestPasswordReset(dto: PasswordResetRequestDto): Promise<PasswordResetRequestResponseDto> {
+    return requestJson<PasswordResetRequestResponseDto>(
+      '/api/password-reset/request',
+      { method: 'POST', body: JSON.stringify(dto) },
+      'Nie udało się wygenerować kodu resetowania hasła.',
+    );
+  },
+
+  confirmPasswordReset(dto: PasswordResetConfirmDto): Promise<MessageResponseDto> {
+    return requestJson<MessageResponseDto>(
+      '/api/password-reset/confirm',
+      { method: 'POST', body: JSON.stringify(dto) },
+      'Nie udało się zresetować hasła.',
     );
   },
 

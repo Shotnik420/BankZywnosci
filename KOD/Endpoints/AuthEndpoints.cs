@@ -15,9 +15,15 @@ public static class AuthEndpoints
     {
         app.MapPost("/api/login", async (LoginDto dto, IAuthService authService, HttpContext http) =>
         {
-            var user = await authService.ZweryfikujUzytkownikaAsync(dto);
-            if (user is null) return Results.Unauthorized();
+            var wynik = await authService.ZweryfikujUzytkownikaAsync(dto);
+            if (!wynik.Success)
+            {
+                return wynik.ErrorType == ServiceErrorType.Forbidden
+                    ? Results.Json(new { error = wynik.ErrorMessage }, statusCode: StatusCodes.Status403Forbidden)
+                    : Results.Json(new { error = wynik.ErrorMessage }, statusCode: StatusCodes.Status401Unauthorized);
+            }
 
+            var user = wynik.Value!;
             var claims = new List<Claim>
             {
                 new(ClaimTypes.Name, user.Login),
@@ -48,6 +54,64 @@ public static class AuthEndpoints
                 user.FindFirstValue(ClaimTypes.Role) ?? string.Empty,
                 user.FindFirstValue("NazwaOrganizacji") ?? string.Empty));
         });
+
+        app.MapPost("/api/register", async (RegisterDto dto, IAuthService authService) =>
+        {
+            var wynik = await authService.ZarejestrujUzytkownikaAsync(dto);
+            return wynik.Success
+                ? Results.Created($"/api/uzytkownicy/{wynik.Value!.Login}", wynik.Value)
+                : MapujBlad(wynik.ErrorType, wynik.ErrorMessage);
+        });
+
+        app.MapPost("/api/password-reset/request", async (
+            PasswordResetRequestDto dto,
+            IAuthService authService,
+            IHostEnvironment env) =>
+        {
+            var wynik = await authService.PoprosOResetHaslaAsync(dto, env.IsDevelopment());
+            return wynik.Success
+                ? Results.Ok(wynik.Value)
+                : MapujBlad(wynik.ErrorType, wynik.ErrorMessage);
+        });
+
+        app.MapPost("/api/password-reset/confirm", async (
+            PasswordResetConfirmDto dto,
+            IAuthService authService) =>
+        {
+            var wynik = await authService.ZatwierdzResetHaslaAsync(dto);
+            return wynik.Success
+                ? Results.Ok(new { message = "Hasło zostało pomyślnie zmienione. Możesz się teraz zalogować." })
+                : MapujBlad(wynik.ErrorType, wynik.ErrorMessage);
+        });
+
+        app.MapGet("/api/wnioski-rejestracji", async (IAuthService authService) =>
+            Results.Ok(await authService.PobierzWnioskiRejestracjiAsync()))
+            .RequireAuthorization(p => p.RequireRole(RoleUzytkownika.Koordynator));
+
+        app.MapPost("/api/wnioski-rejestracji/{login}/akceptuj", async (
+            string login,
+            IAuthService authService,
+            ClaimsPrincipal user) =>
+        {
+            var koordynatorLogin = user.Identity?.Name ?? string.Empty;
+            var wynik = await authService.AkceptujWniosekRejestracjiAsync(login, koordynatorLogin);
+            return wynik.Success
+                ? Results.Ok(wynik.Value)
+                : MapujBlad(wynik.ErrorType, wynik.ErrorMessage);
+        }).RequireAuthorization(p => p.RequireRole(RoleUzytkownika.Koordynator));
+
+        app.MapPost("/api/wnioski-rejestracji/{login}/odrzuc", async (
+            string login,
+            OdrzucenieWnioskuDto dto,
+            IAuthService authService,
+            ClaimsPrincipal user) =>
+        {
+            var koordynatorLogin = user.Identity?.Name ?? string.Empty;
+            var wynik = await authService.OdrzucWniosekRejestracjiAsync(login, dto, koordynatorLogin);
+            return wynik.Success
+                ? Results.Ok(wynik.Value)
+                : MapujBlad(wynik.ErrorType, wynik.ErrorMessage);
+        }).RequireAuthorization(p => p.RequireRole(RoleUzytkownika.Koordynator));
 
         app.MapGet("/api/uzytkownicy/magazynierzy", async (IAuthService authService) =>
             Results.Ok(await authService.PobierzMagazynierowAsync()))
