@@ -1,7 +1,6 @@
 using BankZywnosci.DTOs;
 using BankZywnosci.Models;
 using BankZywnosci.Services;
-using BankZywnosci.Repositories.Interfaces;
 using BankZywnosci.Services.Interfaces;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -173,20 +172,6 @@ public static class AuthEndpoints
                 ? Results.NoContent()
                 : MapujBlad(wynik.ErrorType, wynik.ErrorMessage);
         }).RequireAuthorization(p => p.RequireRole(RoleUzytkownika.Koordynator));
-
-        app.MapGet("/api/powiadomienia/magazynierzy", async (IUserRepository userRepository) =>
-        {
-            var magazynierzy = await userRepository.PobierzPoRoliAsync("Magazynier");
-            var wynik = magazynierzy
-                .Select(u => new
-                {
-                    login = u.Login,
-                    nazwaOrganizacji = u.NazwaOrganizacji
-                })
-                .ToList();
-
-            return Results.Ok(wynik);
-        });
     }
 
     private static IResult MapujBlad(ServiceErrorType errorType, string? message) => errorType switch

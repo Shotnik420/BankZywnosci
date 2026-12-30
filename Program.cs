@@ -104,7 +104,7 @@ app.MapGet("/swagger", () => Results.Content("""
   </script>
 </body>
 </html>
-""", "text/html"));
+""", "text/html")).ExcludeFromDescription();
 
 app.UseDefaultFiles();
 app.UseStaticFiles();

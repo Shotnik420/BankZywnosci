@@ -1,6 +1,15 @@
 1. Wpisz tutaj w terminalu:
    docker compose up -d
-   (włączasz bazę danych MongoDB)
+   (włączasz bazę danych MongoDB — przy pierwszym starcie automatycznie wczyta backup_bazy.archive)
+
+   Jeśli miałeś już wcześniej starą bazę i chcesz wczytać aktualny backup z repo:
+   - opcja A (reset wolumenu i auto-import):
+     docker compose down -v && docker compose up -d
+   - opcja B (nadpisanie danych w działającym kontenerze):
+     docker exec -i mongo-bank mongorestore --drop --archive < backup_bazy.archive
+
+   (Eksport własnej bazy do pliku przed commitem:
+     docker exec mongo-bank mongodump --db=BankZywnosciDb --archive > backup_bazy.archive)
 
 2. Włącz backend ASP.NET komendą:
    dotnet run
