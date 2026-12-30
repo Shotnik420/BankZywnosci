@@ -17,6 +17,7 @@ const emit = defineEmits<{
   accept: [item: ZapotrzebowanieDto];
   edit: [item: ZapotrzebowanieDto];
   reject: [item: ZapotrzebowanieDto];
+  cancel: [item: ZapotrzebowanieDto];
   changeStatus: [id: string, stan: StanRealizacjiValue];
 }>();
 </script>
@@ -47,7 +48,7 @@ const emit = defineEmits<{
           <th>Magazynier</th>
           <th>Status</th>
           <th>Uwagi</th>
-          <th v-if="rola !== 'Organizacja'">Akcje</th>
+          <th>Akcje</th>
         </tr>
       </thead>
       <tbody>
@@ -169,6 +170,21 @@ const emit = defineEmits<{
               >
                 Zakończone
               </span>
+            </div>
+          </td>
+
+          <!-- AKCJE ORGANIZACJI -->
+          <td v-if="rola === 'Organizacja'">
+            <div class="actions-row">
+              <button
+                v-if="z.stanRealizacji === StanRealizacji.Zlozone"
+                type="button"
+                class="btn-sm btn-danger"
+                @click="emit('cancel', z)"
+              >
+                Anuluj
+              </button>
+              <span v-else class="muted">—</span>
             </div>
           </td>
         </tr>

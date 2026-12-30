@@ -120,6 +120,21 @@ public static class BankEndpoints
                 ? Results.Ok(wynik.Value)
                 : MapujBlad(wynik.ErrorType, wynik.ErrorMessage);
         }).RequireAuthorization(p => p.RequireRole(RoleUzytkownika.Koordynator, RoleUzytkownika.Magazynier));
+        // Anulowanie zapotrzebowania przez przedstawiciela organizacji (np. Caritas)
+        app.MapPost("/api/zapotrzebowania/{id}/anuluj", async (
+            string id,
+            AnulowanieZapotrzebowaniaDto? dto,
+            IZapotrzebowanieService service,
+            ClaimsPrincipal user) =>
+        {
+            var login = user.Identity?.Name ?? string.Empty;
+            var nazwaOrg = user.FindFirstValue("NazwaOrganizacji") ?? string.Empty;
+
+            var wynik = await service.AnulujAsync(id, dto, login, nazwaOrg);
+            return wynik.Success
+                ? Results.Ok(wynik.Value)
+                : MapujBlad(wynik.ErrorType, wynik.ErrorMessage);
+        }).RequireAuthorization(p => p.RequireRole(RoleUzytkownika.Organizacja));   
     }
 
     private static string PobierzNazweOperatora(ClaimsPrincipal user)

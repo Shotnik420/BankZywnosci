@@ -13,5 +13,6 @@ public enum StatusRealizacji
     Zaakceptowane = 1,
     DoOdbioru = 2,
     Odrzucone = 3,
-    Zrealizowane = 4
+    Zrealizowane = 4,
+    Anulowane = 5
 }
