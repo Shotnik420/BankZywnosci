@@ -27,3 +27,11 @@ public record PasswordResetConfirmDto(string Token, string NoweHaslo);
 public record UserInfoDto(string Login, string Rola, string NazwaOrganizacji);
 
 public record MagazynierDto(string Login, string Nazwa);
+
+public record KontoUzytkownikaDto(string Login, string NazwaOrganizacji, string Rola);
+
+public record EdycjaKontaDto(
+    string Login,
+    string NazwaOrganizacji,
+    string Rola,
+    string? Haslo);

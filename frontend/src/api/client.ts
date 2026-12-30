@@ -1,7 +1,9 @@
 import type {
   AkceptacjaZapotrzebowaniaDto,
+  EdycjaKontaDto,
   EdycjaZapotrzebowaniaDto,
   KategoriaDto,
+  KontoUzytkownikaDto,
   LoginDto,
   MagazynierDto,
   MessageResponseDto,
@@ -173,6 +175,34 @@ export const api = {
     return requestJson<MagazynierDto[]>('/api/uzytkownicy/magazynierzy');
   },
 
+  getKonta(): Promise<KontoUzytkownikaDto[]> {
+    return requestJson<KontoUzytkownikaDto[]>('/api/uzytkownicy');
+  },
+
+  edytujKonto(login: string, dto: EdycjaKontaDto): Promise<KontoUzytkownikaDto> {
+    return requestJson<KontoUzytkownikaDto>(
+      `/api/uzytkownicy/${encodeURIComponent(login)}`,
+      { method: 'PUT', body: JSON.stringify(dto) },
+      'Nie udało się zapisać konta.',
+    );
+  },
+
+  utworzKontoOrganizacji(): Promise<KontoUzytkownikaDto> {
+    return requestJson<KontoUzytkownikaDto>(
+      '/api/uzytkownicy/nowe-konto-organizacji',
+      { method: 'POST' },
+      'Nie udało się utworzyć konta organizacji.',
+    );
+  },
+
+  usunKonto(login: string): Promise<void> {
+    return requestVoid(
+      `/api/uzytkownicy/${encodeURIComponent(login)}`,
+      { method: 'DELETE' },
+      'Nie udało się usunąć konta.',
+    );
+  },
+
   getPowiadomienia(): Promise<PowiadomienieDto[]> {
     return requestJson<PowiadomienieDto[]>('/api/powiadomienia');
   },
@@ -226,10 +256,18 @@ export const api = {
   },
 
   oznaczPowiadomieniePrzeczytane(id: string): Promise<void> {
-    return requestVoid(`/api/powiadomienia/${id}/przeczytaj`, { method: 'PATCH' });
+    return requestVoid(
+      `/api/powiadomienia/${id}`,
+      { method: 'DELETE' },
+      'Nie udało się usunąć powiadomienia.',
+    );
   },
 
   oznaczWszystkiePowiadomieniaPrzeczytane(): Promise<void> {
-    return requestVoid('/api/powiadomienia/przeczytaj-wszystkie', { method: 'PATCH' });
+    return requestVoid(
+      '/api/powiadomienia',
+      { method: 'DELETE' },
+      'Nie udało się usunąć powiadomień.',
+    );
   },
 };
