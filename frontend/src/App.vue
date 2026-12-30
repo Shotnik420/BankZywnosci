@@ -99,17 +99,13 @@ async function zaladujDane() {
     zapotrzebowania.value = zap;
 
     if (user.value?.rola === 'Koordynator') {
-      const [mag, wnioski] = await Promise.all([
+      const [mag, wnioski, kontaResponse] = await Promise.all([
         api.getMagazynierzy(),
         api.getWnioskiRejestracji(),
+        api.getKonta(),
       ]);
       magazynierzy.value = mag;
       wnioskiRejestracji.value = wnioski;
-      const [magazynierzyResponse, kontaResponse] = await Promise.all([
-        api.getMagazynierzy(),
-        api.getKonta(),
-      ]);
-      magazynierzy.value = magazynierzyResponse;
       konta.value = kontaResponse;
     } else if (user.value?.rola === 'Organizacja') {
       powiadomienia.value = await api.getPowiadomienia();
@@ -377,19 +373,6 @@ onMounted(sprawdzSesje);
       @reject="odrzucWniosek"
     />
 
-    <FlowReportCard
-      v-if="user.rola === 'Koordynator'"
-      :kategorie="kategorie"
-    />
-
-    <RequestsTableCard
-      :rola="user.rola"
-      :zapotrzebowania="zapotrzebowania"
-      @accept="modalAkceptacji = $event"
-      @edit="modalEdycji = $event"
-      @reject="modalOdrzucenia = $event"
-      @change-status="zmienStan"
-    />
     <template v-else>
       <NotificationsCard
         v-if="user.rola === 'Organizacja'"
@@ -413,6 +396,11 @@ onMounted(sprawdzSesje);
         @submit="przyjmijDar"
       />
 
+      <FlowReportCard
+        v-if="user.rola === 'Koordynator'"
+        :kategorie="kategorie"
+      />
+
       <RequestsTableCard
         :rola="user.rola"
         :zapotrzebowania="zapotrzebowania"
@@ -422,26 +410,25 @@ onMounted(sprawdzSesje);
         @change-status="zmienStan"
       />
 
+      <UtylizacjeCard
+        v-if="user.rola === 'Magazynier'"
+        @utylizacja-wykonana="zaladujDane"
+      />
+
       <InventoryCard
         v-if="user.rola === 'Koordynator' || user.rola === 'Magazynier'"
         :produkty="produkty"
       />
+
+      <AccountsManagementCard
+        v-if="user.rola === 'Koordynator'"
+        :konta="konta"
+        v-model:selected-login="wybraneKontoLogin"
+        @save="zapiszKonto"
+        @create-organization="dodajKontoOrganizacji"
+        @delete="usunKonto"
+      />
     </template>
-    <UtylizacjeCard v-if="user.rola === 'Magazynier'" @utylizacja-wykonana="zaladujDane" />
-
-    <InventoryCard
-      v-if="user.rola === 'Koordynator' || user.rola === 'Magazynier'"
-      :produkty="produkty"
-    />
-
-    <AccountsManagementCard
-      v-if="user.rola === 'Koordynator'"
-      :konta="konta"
-      v-model:selected-login="wybraneKontoLogin"
-      @save="zapiszKonto"
-      @create-organization="dodajKontoOrganizacji"
-      @delete="usunKonto"
-    />
   </div>
 
   <!-- MODALE -->
