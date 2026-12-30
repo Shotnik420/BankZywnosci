@@ -1,10 +1,9 @@
-using BankZywnosci.DTOs;
-using BankZywnosci.Repositories.Interfaces;
 using System.Security.Claims;
+using BankZywnosci.DTOs;
 using BankZywnosci.Models;
+using BankZywnosci.Repositories.Interfaces;
 using BankZywnosci.Services;
 using BankZywnosci.Services.Interfaces;
-using System.Security.Claims;
 
 namespace BankZywnosci.Endpoints;
 
@@ -50,8 +49,14 @@ public static class PowiadomieniaEndpoints
         {
             var nazwaOrg = user.FindFirstValue("NazwaOrganizacji") ?? string.Empty;
             await service.OznaczWszystkieJakoPrzeczytaneAsync(nazwaOrg);
-            return Results.Ok();
-        }).RequireAuthorization();
+            return Results.NoContent();
+        }
+
+        app.MapDelete("/api/powiadomienia", UsunWszystkiePowiadomieniaAsync)
+            .RequireAuthorization(p => p.RequireRole(RoleUzytkownika.Organizacja));
+
+        app.MapPatch("/api/powiadomienia/przeczytaj-wszystkie", UsunWszystkiePowiadomieniaAsync)
+            .RequireAuthorization(p => p.RequireRole(RoleUzytkownika.Organizacja));
 
         // Zwraca alerty tylko dla roli Koordynator (lub zgodnie z Twoją autoryzacją)
         app.MapGet("/api/powiadomienia/alerty-waznosci", async (IPowiadomienieService service) =>

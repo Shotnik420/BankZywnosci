@@ -109,15 +109,7 @@ public static class AuthEndpoints
                 ? Results.NoContent()
                 : MapujBlad(wynik.ErrorType, wynik.ErrorMessage);
         }).RequireAuthorization(p => p.RequireRole(RoleUzytkownika.Koordynator));
-    }
 
-    private static IResult MapujBlad(ServiceErrorType errorType, string? message) => errorType switch
-    {
-        ServiceErrorType.BadRequest => Results.BadRequest(new { error = message }),
-        ServiceErrorType.NotFound => Results.NotFound(new { error = message }),
-        ServiceErrorType.Forbidden => Results.StatusCode(StatusCodes.Status403Forbidden),
-        _ => Results.Problem(message)
-    };
         app.MapGet("/api/powiadomienia/magazynierzy", async (IUserRepository userRepository) =>
         {
             var magazynierzy = await userRepository.PobierzPoRoliAsync("Magazynier");
@@ -133,4 +125,14 @@ public static class AuthEndpoints
         });
     }
 
-}
+    private static IResult MapujBlad(ServiceErrorType errorType, string? message) => errorType switch
+    {
+        ServiceErrorType.BadRequest => Results.BadRequest(new { error = message }),
+        ServiceErrorType.NotFound => Results.NotFound(new { error = message }),
+        ServiceErrorType.Forbidden => Results.StatusCode(StatusCodes.Status403Forbidden),
+        _ => Results.Problem(message)
+    };
+        
+    }
+
+

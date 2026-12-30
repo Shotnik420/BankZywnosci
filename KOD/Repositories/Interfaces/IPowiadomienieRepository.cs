@@ -12,5 +12,4 @@ public interface IPowiadomienieRepository
     Task UsunAsync(Powiadomienie powiadomienie);
     Task UsunWszystkieDlaOrganizacjiAsync(string nazwaOrganizacji);
     Task ZapiszZmianyAsync();
-    Task UsunAsync(Powiadomienie powiadomienie);
 }

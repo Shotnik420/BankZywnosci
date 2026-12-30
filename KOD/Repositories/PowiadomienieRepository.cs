@@ -43,10 +43,5 @@ public class PowiadomienieRepository(BankDbContext db) : IPowiadomienieRepositor
 
     public Task ZapiszZmianyAsync() =>
         db.SaveChangesAsync();
-    public async Task UsunAsync(Powiadomienie powiadomienie)
-    {
-        db.Powiadomienia.Remove(powiadomienie);
-        await db.SaveChangesAsync();
-    }
 }
 
