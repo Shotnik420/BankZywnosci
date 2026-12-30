@@ -25,6 +25,7 @@ builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<IPasswordResetTokenRepository, PasswordResetTokenRepository>();
 builder.Services.AddScoped<IZapotrzebowanieRepository, ZapotrzebowanieRepository>();
 builder.Services.AddScoped<IPowiadomienieRepository, PowiadomienieRepository>();
+builder.Services.AddScoped<IRuchMagazynowyRepository, RuchMagazynowyRepository>();
 
 // Warstwa serwisów (Business Logic Layer)
 builder.Services.AddScoped<IAuthService, AuthService>();
@@ -32,6 +33,8 @@ builder.Services.AddScoped<IProduktService, ProduktService>();
 builder.Services.AddScoped<IDoborAsortymentuService, DoborAsortymentuService>();
 builder.Services.AddScoped<IPowiadomienieService, PowiadomienieService>();
 builder.Services.AddScoped<IZapotrzebowanieService, ZapotrzebowanieService>();
+builder.Services.AddScoped<IRuchMagazynowyService, RuchMagazynowyService>();
+builder.Services.AddScoped<IRaportPrzeplywuService, RaportPrzeplywuService>();
 
 // Uwierzytelnianie i autoryzacja (Cookie Auth)
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -86,5 +89,6 @@ using (var scope = app.Services.CreateScope())
 app.MapAuthEndpoints();
 app.MapBankEndpoints();
 app.MapPowiadomieniaEndpoints();
+app.MapRaportyEndpoints();
 
 app.Run();

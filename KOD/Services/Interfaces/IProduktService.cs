@@ -6,5 +6,5 @@ public interface IProduktService
 {
     Task<List<ProduktDto>> PobierzWszystkieAsync();
     Task<List<KategoriaDto>> PobierzKategorieAsync();
-    Task<ServiceResult<ProduktDto>> PrzyjmijDarAsync(PrzyjecieDaruDto dto);
+    Task<ServiceResult<ProduktDto>> PrzyjmijDarAsync(PrzyjecieDaruDto dto, string operatorNazwa);
 }

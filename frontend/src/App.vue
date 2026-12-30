@@ -30,6 +30,7 @@ import TopBar from '@/components/TopBar.vue';
 import NotificationsCard from '@/components/NotificationsCard.vue';
 import NewRequestCard from '@/components/NewRequestCard.vue';
 import DonationIntakeCard from '@/components/DonationIntakeCard.vue';
+import FlowReportCard from '@/components/FlowReportCard.vue';
 import RequestsTableCard from '@/components/RequestsTableCard.vue';
 import InventoryCard from '@/components/InventoryCard.vue';
 import RegistrationRequestsCard from '@/components/RegistrationRequestsCard.vue';
@@ -376,6 +377,19 @@ onMounted(sprawdzSesje);
       @reject="odrzucWniosek"
     />
 
+    <FlowReportCard
+      v-if="user.rola === 'Koordynator'"
+      :kategorie="kategorie"
+    />
+
+    <RequestsTableCard
+      :rola="user.rola"
+      :zapotrzebowania="zapotrzebowania"
+      @accept="modalAkceptacji = $event"
+      @edit="modalEdycji = $event"
+      @reject="modalOdrzucenia = $event"
+      @change-status="zmienStan"
+    />
     <template v-else>
       <NotificationsCard
         v-if="user.rola === 'Organizacja'"
